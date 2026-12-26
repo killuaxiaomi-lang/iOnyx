@@ -7,10 +7,10 @@ use crate::i18n::{tr, LANGS};
 use crate::ios::Phase;
 use crate::gfx::{Frame, Glass, Quad};
 
-pub const BG: u32 = 0x000000;
-pub const INK: u32 = 0xFFFFFF;
+pub const BG: u32 = 0xF2F2F7;
+pub const INK: u32 = 0x000000;
 pub const MUTED: u32 = 0x8E8E93;
-pub const GREEN: u32 = 0x3DDC84;
+pub const GREEN: u32 = 0x0A84FF;
 pub const AMBER: u32 = 0xFFB340;
 pub const RED: u32 = 0xFF5A5F;
 const VIOLET_LIGHT: u32 = GREEN;
@@ -156,7 +156,7 @@ impl<'a> Draw<'a> {
         let r = size * 0.223;
         self.rect(l, x, y, size, size, r, rgba(0x1C1C1E, 1.0));
         self.icon(l, "logo-back", x, y, size, rgba(GREEN, 1.0));
-        self.icon(l, "logo-front", x, y, size, rgba(INK, 1.0));
+        self.icon(l, "logo-front", x, y, size, rgba(0xFFFFFF, 1.0));
         self.icon(l, "logo-dots", x, y, size, rgba(0x000000, 1.0));
         self.icon(l, "logo-dots2", x, y, size, rgba(0x000000, 0.45));
     }
@@ -181,9 +181,9 @@ pub struct GlassStyle { pub tint: [f32; 4], pub refract: f32, pub frost: f32, pu
 
 impl GlassStyle {
     /// Cards and bars: the regular material, frosted with a lens rim.
-    pub fn card() -> Self { GlassStyle { tint: rgba(0x1C1C1E, 0.55), refract: 14.0, frost: 0.92, bevel: 20.0, dispersion: 0.35, spec: 1.0, press: 0.0 } }
+    pub fn card() -> Self { GlassStyle { tint: rgba(0x000000, 0.55), refract: 14.0, frost: 0.92, bevel: 20.0, dispersion: 0.35, spec: 1.0, press: 0.0 } }
     /// Tab bar: darker, so the content scrolling under it stays quiet.
-    pub fn bar() -> Self { GlassStyle { tint: rgba(0x1C1C1E, 0.6), ..Self::card() } }
+    pub fn bar() -> Self { GlassStyle { tint: rgba(0x000000, 0.6), ..Self::card() } }
     /// Buttons tinted with a colour.
     pub fn tinted(c: u32, a: f32) -> Self { GlassStyle { tint: rgba(c, a), refract: 10.0, frost: 0.85, bevel: 14.0, dispersion: 0.3, spec: 1.1, press: 0.0 } }
     /// The moving selection lens in the tab bar: clearer, stronger bend.
@@ -271,7 +271,7 @@ impl Scroll {
 // ---------- App state ----------
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Action { Language, SetLanguage(Option<usize>), Next, Back, Recheck, LiftLimit, AboutPhone, DevOptions, ShareAdb, Download, Get(usize), PauseDownload, CancelDownload, Import, Finish, Tab(usize), Toggle(usize), Serial, ShareLogs, CheckUpdate, RedoSetup, Source, ImportIpa, Sileo, WifiName, DeleteFirmware, Yes, CloseDialog, ExpandBar, Start, Prepare, CloseBoot, Hide, Resume, Root, RootCheck, RootBest, RootCpu(usize), RootGpu(usize), RootLimit, RootApps, ImportDriver, RemoveDriver, RemovePasscode, ClosePanel, Renderer(bool), Refresh(u32), Smooth(u32), Pick(Pick), Choose(Pick, usize), DriverMode, None }
+pub enum Action { Language, SetLanguage(Option<usize>), Next, Back, Recheck, LiftLimit, AboutPhone, DevOptions, ShareAdb, Download, Get(usize), PauseDownload, CancelDownload, Import, Finish, Tab(usize), Toggle(usize), Serial, ShareLogs, CheckUpdate, RedoSetup, Source, ImportIpa, Go(usize), Sileo, WifiName, DeleteFirmware, Yes, CloseDialog, ExpandBar, Start, Prepare, CloseBoot, Hide, Resume, Root, RootCheck, RootBest, RootCpu(usize), RootGpu(usize), RootLimit, RootApps, ImportDriver, RemoveDriver, RemovePasscode, ClosePanel, Renderer(bool), Refresh(u32), Smooth(u32), Pick(Pick), Choose(Pick, usize), DriverMode, None }
 
 /// Actions that need a yes before they run, because they delete or replace something.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -839,6 +839,7 @@ impl Ui {
                 self.nav(Screen::Main, 0, Nav::Fade);
             }
             Action::Tab(n) => self.set_tab(n),
+            Action::Go(n) => { self.scroll[n].y = 0.0; self.set_tab(n); }
             Action::Toggle(i) => { self.toggles[i] = !self.toggles[i]; self.knobs[i].target = self.toggles[i] as u8 as f32; self.save_settings(); }
             Action::Serial => self.ask(Confirm::NewSerial),
             Action::ShareLogs => {
@@ -1033,7 +1034,7 @@ impl Ui {
         d.ox = 0.0;
         d.alpha = 1.0;
         d.top_alpha = 1.0 - 0.7 * self.dlg.value().clamp(0.0, 1.0);
-        if self.screen == Screen::Main { self.tab_bar(d); }
+        if self.screen == Screen::Main { self.header(d); }
         d.top_alpha = 1.0;
         if self.dlg.value() > 0.005 || self.confirm.is_some() { self.dialog(d); }
         if let Some((msg, t)) = self.toast.clone() {
@@ -1041,9 +1042,27 @@ impl Ui {
             let lines = d.wrap(14.0, FontW::Bold, &msg, self.w - 84.0);
             let w = lines.iter().map(|l| d.measure(14.0, FontW::Bold, l)).fold(0.0, f32::max) + 36.0;
             let h = 22.0 + 20.0 * lines.len() as f32;
-            let y = self.h - self.bottom - if self.screen == Screen::Main { 90.0 } else { 62.0 } - h;
-            d.glass_top((self.w - w) / 2.0, y, w, h, 21.0, GlassStyle::tinted(0x1C1C1E, 0.6 * a));
+            let y = self.h - self.bottom - 62.0 - h;
+            d.glass_top((self.w - w) / 2.0, y, w, h, 21.0, GlassStyle::tinted(0xFFFFFF, 0.6 * a));
             for (i, l) in lines.iter().enumerate() { d.text_center(Layer::Top, self.w / 2.0, y + 12.0 + 20.0 * i as f32, 14.0, FontW::Bold, rgba(INK, a), l); }
+        }
+    }
+
+    /// iOS navigation bar: the page blurs as it scrolls underneath.
+    fn header(&mut self, d: &mut Draw) {
+        let (w, t) = (self.w, self.top);
+        d.glass_top(0.0, 0.0, w, t + 52.0, 0.0, GlassStyle { tint: rgba(0xF9F9F9, 0.72), refract: 0.0, frost: 1.0, bevel: 1.0, dispersion: 0.0, spec: 0.0, press: 0.0 });
+        d.rect(Layer::Top, 0.0, t + 51.5, w, 0.5, 0.0, rgba(0x000000, 0.2));
+        self.hit(0.0, 0.0, w, t + 52.0, Action::None);
+        let name = match self.tab { 0 => "iOnyx", 1 => "Device", _ => "Settings" };
+        d.text_center(Layer::Top, w / 2.0, t + 16.0, 17.0, FontW::Bold, rgba(INK, 1.0), name);
+        if self.tab == 0 {
+            d.icon(Layer::Top, "settings", w - 40.0, t + 15.0, 22.0, rgba(GREEN, 1.0));
+            self.hit(w - 56.0, t + 4.0, 52.0, 44.0, Action::Go(2));
+        } else {
+            d.icon(Layer::Top, "chevron-left", 8.0, t + 13.0, 26.0, rgba(GREEN, 1.0));
+            d.text(Layer::Top, 34.0, t + 16.0, 17.0, FontW::Medium, rgba(GREEN, 1.0), "Back");
+            self.hit(4.0, t + 4.0, 90.0, 44.0, Action::Go(0));
         }
     }
 
@@ -1074,7 +1093,7 @@ impl Ui {
         d.text(Layer::Scene, 54.0, y + 3.0, 15.0, FontW::Bold, rgba(MUTED, 1.0), "Androi");
         let a = Action::ClosePanel;
         let dw = d.measure(16.0, FontW::Bold, "Done") + 32.0;
-        pill(d, self.w - 16.0 - dw, y - 6.0, dw, 38.0, 19.0, 0x2C2C2E, self.pressed(a));
+        pill(d, self.w - 16.0 - dw, y - 6.0, dw, 38.0, 19.0, 0xE5E5EA, self.pressed(a));
         d.text(Layer::Over, self.w - 16.0 - dw + 16.0, y + 3.0, 16.0, FontW::Bold, rgba(GREEN, 1.0), "Done");
         self.hit(self.w - 16.0 - dw, y - 6.0, dw, 38.0, a);
         y += 40.0;
@@ -1093,7 +1112,7 @@ impl Ui {
         let bw = (w - 40.0 - 12.0 * (buttons.len() as f32 - 1.0)) / buttons.len() as f32;
         for (i, (a, t, c)) in buttons.into_iter().enumerate() {
             let bx = x + 20.0 + i as f32 * (bw + 12.0);
-            pill(d, bx, by, bw, 52.0, 26.0, 0x2C2C2E, self.pressed(a));
+            pill(d, bx, by, bw, 52.0, 26.0, 0xE5E5EA, self.pressed(a));
             d.fit_center(Layer::Over, bx + bw / 2.0, by + 16.0, 16.0, FontW::Bold, rgba(c, 1.0), t, bw - 20.0);
             self.hit(bx, by, bw, 52.0, a);
         }
@@ -1138,7 +1157,7 @@ impl Ui {
 
     /// Glass card with a soft shadow under it.
     fn card(&self, d: &mut Draw, x: f32, y: f32, w: f32, h: f32) {
-        d.rect(Layer::Under, x, y, w, h, 26.0, rgba(0x1C1C1E, 1.0));
+        d.rect(Layer::Under, x, y, w, h, 26.0, rgba(0xFFFFFF, 1.0));
     }
 
     fn button(&mut self, d: &mut Draw, x: f32, y: f32, w: f32, label: &str, icon: Option<&'static str>, kind: u8, a: Action) {
@@ -1150,9 +1169,9 @@ impl Ui {
         let k = press_scale(w, h, p);
         let (x, y, w, h) = (x - w * (k - 1.0) / 2.0, y - h * (k - 1.0) / 2.0, w * k, h * k);
         let p = p.clamp(0.0, 1.0);
-        let fill = match kind { 0 => GREEN, _ => 0x2C2C2E };
+        let fill = match kind { 0 => GREEN, _ => 0xE5E5EA };
         d.rect(Layer::Under, x, y, w, h, h / 2.0, mix(rgba(fill, 1.0), rgba(0x000000, 1.0), 0.18 * p));
-        let c = match kind { 2 => rgba(INK, 0.38), 0 => rgba(0x000000, 1.0), 3 => rgba(RED, 1.0), _ => rgba(INK, 1.0) };
+        let c = match kind { 2 => rgba(INK, 0.38), 0 => rgba(0xFFFFFF, 1.0), 3 => rgba(RED, 1.0), _ => rgba(INK, 1.0) };
         match icon {
             Some(i) => d.labelled(x + w / 2.0, y + (h - 21.0) / 2.0, w, 17.0, i, 20.0, c, label),
             None => d.fit_center(Layer::Over, x + w / 2.0, y + (h - 22.0) / 2.0, 17.0, FontW::Bold, c, label, w - 24.0),
@@ -1176,7 +1195,7 @@ impl Ui {
         d.text(Layer::Scene, 24.0, y0, 13.0, FontW::Bold, rgba(MUTED, 1.0), &label);
         for i in 0..4 {
             let on = i <= step as usize;
-            d.rect(Layer::Scene, self.w - 24.0 - 4.0 * 26.0 + i as f32 * 26.0, y0 + 5.0, 20.0, 5.0, 2.5, rgba(if on { GREEN } else { 0xFFFFFF }, if on { 1.0 } else { 0.18 }));
+            d.rect(Layer::Scene, self.w - 24.0 - 4.0 * 26.0 + i as f32 * 26.0, y0 + 5.0, 20.0, 5.0, 2.5, rgba(if on { GREEN } else { 0x000000 }, if on { 1.0 } else { 0.18 }));
         }
         let y = y0 + 34.0;
         let x = 16.0;
@@ -1219,7 +1238,7 @@ impl Ui {
         self.card(d, x, cy, w, h);
         for (i, (ic, t, s)) in rows.iter().enumerate() {
             let ry = cy + 12.0 + i as f32 * 68.0;
-            d.rect(Layer::Over, x + 16.0, ry + 8.0, 40.0, 40.0, 12.0, rgba(0xFFFFFF, 0.10));
+            d.rect(Layer::Over, x + 16.0, ry + 8.0, 40.0, 40.0, 12.0, rgba(0x000000, 0.10));
             d.icon(Layer::Over, ic, x + 26.0, ry + 18.0, 20.0, rgba(GREEN, 1.0));
             d.fit(Layer::Over, x + 70.0, ry + 8.0, 16.0, FontW::Bold, rgba(INK, 1.0), t, w - 86.0);
             d.fit(Layer::Over, x + 70.0, ry + 30.0, 13.0, FontW::Medium, rgba(MUTED, 1.0), s, w - 86.0);
@@ -1238,14 +1257,14 @@ impl Ui {
         for (i, r) in rows.iter().enumerate() {
             let ry = y + 4.0 + i as f32 * row_h;
             let (c, ic) = match r.level { Level::Ok => (GREEN, "circle-check"), Level::Warn => (AMBER, "circle-alert"), Level::Fail => (RED, "circle-x") };
-            d.rect(Layer::Over, x + 16.0, ry + 15.0, 40.0, 40.0, 12.0, rgba(0xFFFFFF, 0.10));
+            d.rect(Layer::Over, x + 16.0, ry + 15.0, 40.0, 40.0, 12.0, rgba(0x000000, 0.10));
             d.icon(Layer::Over, r.icon, x + 26.0, ry + 25.0, 20.0, rgba(INK, 0.92));
             d.text(Layer::Over, x + 70.0, ry + 14.0, 16.0, FontW::Bold, rgba(INK, 1.0), r.title);
             let vw = d.measure(15.0, FontW::Medium, &r.value).min(w * 0.45);
             d.text(Layer::Over, x + w - 50.0 - vw, ry + 15.0, 15.0, FontW::Medium, rgba(MUTED, 1.0), &r.value);
             d.icon(Layer::Over, ic, x + w - 38.0, ry + 15.0, 22.0, rgba(c, 1.0));
             d.fit(Layer::Over, x + 70.0, ry + 38.0, 12.5, FontW::Medium, rgba(c, 0.95), r.note, w - 84.0);
-            if i + 1 < rows.len() { d.rect(Layer::Over, x + 70.0, ry + row_h - 0.5, w - 86.0, 1.0, 0.0, rgba(0xFFFFFF, 0.08)); }
+            if i + 1 < rows.len() { d.rect(Layer::Over, x + 70.0, ry + row_h - 0.5, w - 86.0, 1.0, 0.0, rgba(0x000000, 0.08)); }
         }
         let vy = y + h + 14.0;
         let (c, t) = match self.device.verdict() {
@@ -1289,12 +1308,12 @@ impl Ui {
         for (i, l) in ADB.lines().enumerate() {
             let lines = d.wrap(11.5, FontW::Medium, l, w - 52.0);
             for (k, ln) in lines.iter().enumerate() {
-                d.text(Layer::Over, x + 26.0, y2 + 50.0 + i as f32 * 38.0 + k as f32 * 15.0, 11.5, FontW::Medium, rgba(0xC9F7DC, 1.0), ln);
+                d.text(Layer::Over, x + 26.0, y2 + 50.0 + i as f32 * 38.0 + k as f32 * 15.0, 11.5, FontW::Medium, rgba(0x1C1C1E, 1.0), ln);
             }
         }
         let share = Action::ShareAdb;
         let p = self.pressed(share);
-        pill(d, x + 18.0, y2 + 180.0, w - 36.0, 42.0, 21.0, 0x2C2C2E, p);
+        pill(d, x + 18.0, y2 + 180.0, w - 36.0, 42.0, 21.0, 0xE5E5EA, p);
         d.labelled(x + w / 2.0, y2 + 191.5, w - 36.0, 15.0, "share-2", 18.0, rgba(INK, 1.0), "Share commands");
         self.hit(x + 18.0, y2 + 180.0, w - 36.0, 42.0, share);
         let ny = y2 + h2 + 14.0;
@@ -1314,7 +1333,7 @@ impl Ui {
         if firmware::present().iter().any(|f| f.build != fw.build) {
             let a = Action::Pick(Pick::Firmware);
             let bw = d.measure(14.0, FontW::Bold, &tr("Change")) + 28.0;
-            pill(d, x + w - 18.0 - bw, y + 18.0, bw, 34.0, 17.0, 0x2C2C2E, self.pressed(a));
+            pill(d, x + w - 18.0 - bw, y + 18.0, bw, 34.0, 17.0, 0xE5E5EA, self.pressed(a));
             d.text_center(Layer::Over, x + w - 18.0 - bw / 2.0, y + 26.0, 14.0, FontW::Bold, rgba(INK, 1.0), "Change");
             self.hit(x + w - 24.0 - bw, y + 12.0, bw + 12.0, 46.0, a);
         }
@@ -1330,7 +1349,7 @@ impl Ui {
             d.text(Layer::Over, x + w - 18.0 - vw, ry, 14.0, FontW::Bold, rgba(INK, 1.0), v);
         }
         let sy = y + 142.0;
-        d.rect(Layer::Over, x + 18.0, sy - 6.0, w - 36.0, 1.0, 0.0, rgba(0xFFFFFF, 0.08));
+        d.rect(Layer::Over, x + 18.0, sy - 6.0, w - 36.0, 1.0, 0.0, rgba(0x000000, 0.08));
         let half = (w - 48.0) / 2.0;
         match &st {
             State::Downloading { done, paused, waiting } => {
@@ -1342,7 +1361,7 @@ impl Ui {
                 let pct = format!("{:.0}%", k * 100.0);
                 let pw = d.measure(14.0, FontW::Bold, &pct);
                 d.text(Layer::Over, x + w - 18.0 - pw, sy + 6.0, 14.0, FontW::Bold, rgba(GREEN, 1.0), &pct);
-                d.rect(Layer::Over, x + 18.0, sy + 32.0, w - 36.0, 6.0, 3.0, rgba(0xFFFFFF, 0.12));
+                d.rect(Layer::Over, x + 18.0, sy + 32.0, w - 36.0, 6.0, 3.0, rgba(0x000000, 0.12));
                 d.rect(Layer::Over, x + 18.0, sy + 32.0, ((w - 36.0) * k).max(6.0), 6.0, 3.0, rgba(GREEN, 1.0));
                 let (go, icon, a) = if *paused { ("Resume", "play", Action::Download) } else { ("Stop", "pause", Action::PauseDownload) };
                 self.small_button(d, x + 18.0, sy + 50.0, half, go, icon, a);
@@ -1356,7 +1375,7 @@ impl Ui {
                         let pct = format!("{:.0}%", k * 100.0);
                         let pw = d.measure(14.0, FontW::Bold, &pct);
                         d.text(Layer::Over, x + w - 18.0 - pw, sy + 6.0, 14.0, FontW::Bold, rgba(VIOLET_LIGHT, 1.0), &pct);
-                        d.rect(Layer::Over, x + 18.0, sy + 32.0, w - 36.0, 6.0, 3.0, rgba(0xFFFFFF, 0.12));
+                        d.rect(Layer::Over, x + 18.0, sy + 32.0, w - 36.0, 6.0, 3.0, rgba(0x000000, 0.12));
                         d.rect(Layer::Over, x + 18.0, sy + 32.0, ((w - 36.0) * k).max(6.0), 6.0, 3.0, rgba(VIOLET_LIGHT, 1.0));
                         d.fit(Layer::Over, x + 18.0, sy + 54.0, 12.5, FontW::Medium, rgba(MUTED, 1.0), &format!("{} {}", tr(&time_left(left)), tr("Keep Androi open.")), w - 36.0);
                     }
@@ -1377,7 +1396,7 @@ impl Ui {
                         let pa = Action::Prepare;
                         let p = self.pressed(pa);
                         pill(d, x + 18.0, sy + 34.0, half, 46.0, 23.0, GREEN, p);
-                        d.labelled(x + 18.0 + half / 2.0, sy + 47.5, half, 15.0, "package", 18.0, rgba(0x06140C, 1.0), "Prepare iOS");
+                        d.labelled(x + 18.0 + half / 2.0, sy + 47.5, half, 15.0, "package", 18.0, rgba(0xFFFFFF, 1.0), "Prepare iOS");
                         self.hit(x + 18.0, sy + 34.0, half, 46.0, pa);
                         self.small_button(d, x + 30.0 + half, sy + 36.0, half, "Remove", "trash-2", Action::DeleteFirmware);
                     }
@@ -1393,12 +1412,12 @@ impl Ui {
                 let dl = Action::Download;
                 let p = self.pressed(dl);
                 pill(d, x + 18.0, sy + 34.0, half, 46.0, 23.0, GREEN, p);
-                d.labelled(x + 18.0 + half / 2.0, sy + 47.5, half, 15.0, "download", 18.0, rgba(0x06140C, 1.0), "Download");
+                d.labelled(x + 18.0 + half / 2.0, sy + 47.5, half, 15.0, "download", 18.0, rgba(0xFFFFFF, 1.0), "Download");
                 self.hit(x + 18.0, sy + 34.0, half, 46.0, dl);
                 let im = Action::Import;
                 let p = self.pressed(im);
                 let ix = x + 30.0 + half;
-                pill(d, ix, sy + 34.0, half, 46.0, 23.0, 0x2C2C2E, p);
+                pill(d, ix, sy + 34.0, half, 46.0, 23.0, 0xE5E5EA, p);
                 d.labelled(ix + half / 2.0, sy + 47.5, half, 15.0, "file-up", 18.0, rgba(INK, 1.0), "Import IPSW");
                 self.hit(ix, sy + 34.0, half, 46.0, im);
             }
@@ -1412,7 +1431,7 @@ impl Ui {
         let k = press_scale(w, 42.0, p);
         let (x, y, w) = (x - w * (k - 1.0) / 2.0, y - 42.0 * (k - 1.0) / 2.0, w * k);
         let p = p.clamp(0.0, 1.0);
-        pill(d, x, y, w, 42.0, 21.0, 0x2C2C2E, p);
+        pill(d, x, y, w, 42.0, 21.0, 0xE5E5EA, p);
         d.labelled(x + w / 2.0, y + 12.0, w, 15.0, icon, 18.0, rgba(INK, 1.0), label);
     }
 
@@ -1436,7 +1455,7 @@ impl Ui {
             let (get, by) = (Action::Get(n), y + 98.0);
             let p = self.pressed(get);
             pill(d, x + 18.0, by, half, 42.0, 21.0, GREEN, p);
-            d.labelled(x + 18.0 + half / 2.0, by + 12.0, half, 15.0, icon, 18.0, rgba(0x06140C, 1.0), label);
+            d.labelled(x + 18.0 + half / 2.0, by + 12.0, half, 15.0, icon, 18.0, rgba(0xFFFFFF, 1.0), label);
             self.hit(x + 18.0, by, half, 42.0, get);
             self.small_button(d, x + 30.0 + half, by, half, "Import IPSW", "file-up", Action::Import);
             y += h;
@@ -1473,7 +1492,7 @@ impl Ui {
         let front = ease(0.7, 1.4);
         let dots = ease(1.35, 1.75);
         d.icon(Layer::Scene, "logo-back", bx - (1.0 - back) * s2 * 0.5, by, s2, rgba(GREEN, back));
-        d.icon(Layer::Scene, "logo-front", bx + (1.0 - front) * s2 * 0.5, by, s2, rgba(INK, front));
+        d.icon(Layer::Scene, "logo-front", bx + (1.0 - front) * s2 * 0.5, by, s2, rgba(0xFFFFFF, front));
         d.icon(Layer::Scene, "logo-dots", bx + (1.0 - front) * s2 * 0.5, by, s2, rgba(0x000000, dots));
         d.icon(Layer::Scene, "logo-dots2", bx + (1.0 - front) * s2 * 0.5, by, s2, rgba(0x000000, 0.45 * dots));
         let told = ease(1.7, 2.3);
@@ -1492,17 +1511,17 @@ impl Ui {
             Phase::Failed(_) => "Preparing failed".to_string(),
         };
         let ty = ly + size + h * 0.07;
-        d.text_center(Layer::Scene, w / 2.0, ty, 17.0, FontW::Bold, rgba(INK, 0.85 * told), &title);
+        d.text_center(Layer::Scene, w / 2.0, ty, 17.0, FontW::Bold, rgba(0xFFFFFF, 0.85 * told), &title);
         let ended = matches!(phase, Phase::Ended(_));
         if !ended {
             // A thin running bar, as on iOS's own boot; the log stays in Share logs.
             let (bw, by) = (120.0, ty + 36.0);
-            d.rect(Layer::Scene, (w - bw) / 2.0, by, bw, 4.0, 2.0, rgba(INK, 0.15 * told));
+            d.rect(Layer::Scene, (w - bw) / 2.0, by, bw, 4.0, 2.0, rgba(0xFFFFFF, 0.15 * told));
             let seg = bw * 0.35;
             let k = (t * 0.6).fract();
             let sx = (w - bw) / 2.0 + (bw + seg) * k - seg;
             let (l, r) = (sx.max((w - bw) / 2.0), (sx + seg).min((w + bw) / 2.0));
-            if r > l { d.rect(Layer::Scene, l, by, r - l, 4.0, 2.0, rgba(INK, 0.85 * told)); }
+            if r > l { d.rect(Layer::Scene, l, by, r - l, 4.0, 2.0, rgba(0xFFFFFF, 0.85 * told)); }
             let _ = &lines;
             return;
         }
@@ -1515,7 +1534,7 @@ impl Ui {
         if by_android {
             let why = "iOS runs more than 100 processes, and this phone lets an app run 32. Lift that limit once, then start iOS again. You do not need to prepare it again.";
             ch = 32.0 + d.wrap(15.0, FontW::Medium, why, cw - 36.0).len() as f32 * 15.0 * 1.38;
-            d.para(Layer::Over, x + 18.0, cy + 16.0, 15.0, FontW::Medium, rgba(INK, 0.95), why, cw - 36.0);
+            d.para(Layer::Over, x + 18.0, cy + 16.0, 15.0, FontW::Medium, rgba(0xFFFFFF, 0.95), why, cw - 36.0);
             self.button(d, x, cy + ch + 14.0, cw, "Show how", None, 0, Action::LiftLimit);
         }
         self.card(d, x, cy, cw, ch);
@@ -1537,17 +1556,15 @@ impl Ui {
         let x = 16.0;
         let w = self.w - 32.0;
         let mut y = self.top + 14.0 - sy;
-        d.logo(Layer::Scene, 24.0, y + 4.0, 34.0);
-        d.text(Layer::Scene, 68.0, y + 4.0, 30.0, FontW::Black, rgba(INK, 1.0), "Androi");
-        y += 58.0;
+        y += 48.0;
         // Hero: the iOS system and the start button.
         let h = 248.0;
         self.card(d, x, y, w, h);
         let px = x + 20.0;
         // A small phone outline showing what will run.
         d.rect(Layer::Over, px, y + 20.0, 72.0, 140.0, 16.0, rgba(0x000000, 0.45));
-        d.ring(Layer::Over, px, y + 20.0, 72.0, 140.0, 16.0, 1.5, rgba(0xFFFFFF, 0.35));
-        d.rect(Layer::Over, px + 24.0, y + 26.0, 24.0, 6.0, 3.0, rgba(0xFFFFFF, 0.25));
+        d.ring(Layer::Over, px, y + 20.0, 72.0, 140.0, 16.0, 1.5, rgba(0x000000, 0.35));
+        d.rect(Layer::Over, px + 24.0, y + 26.0, 24.0, 6.0, 3.0, rgba(0x000000, 0.25));
         for i in 0..8 {
             let (cx, cy) = ((i % 4) as f32, (i / 4) as f32);
             d.rect(Layer::Over, px + 9.0 + cx * 14.5, y + 44.0 + cy * 15.0, 10.0, 10.0, 3.0, rgba(INK, if i % 3 == 0 { 0.9 } else { 0.35 }));
@@ -1567,14 +1584,14 @@ impl Ui {
             let bw = (w - 52.0) / 2.0;
             for (i, (a, t)) in [(Action::Resume, "Return to iOS"), (Action::CloseBoot, "Stop iOS")].into_iter().enumerate() {
                 let bx = x + 20.0 + i as f32 * (bw + 12.0);
-                pill(d, bx, by, bw, 52.0, 26.0, 0x2C2C2E, self.pressed(a));
+                pill(d, bx, by, bw, 52.0, 26.0, 0xE5E5EA, self.pressed(a));
                 d.fit_center(Layer::Over, bx + bw / 2.0, by + 16.0, 16.0, FontW::Bold, rgba(if i == 0 { INK } else { RED }, 1.0), t, bw - 20.0);
                 self.hit(bx, by, bw, 52.0, a);
             }
         } else {
         let a = Action::Start;
         let p = self.pressed(a);
-        pill(d, x + 20.0, by, w - 40.0, 52.0, 26.0, 0x2C2C2E, p);
+        pill(d, x + 20.0, by, w - 40.0, 52.0, 26.0, 0xE5E5EA, p);
         let ka = if ready { 1.0 } else { 0.45 };
         d.labelled(x + w / 2.0, by + 15.5, w - 40.0, 17.0, "play", 20.0, rgba(INK, ka), "Start iOS");
         self.hit(x + 20.0, by, w - 40.0, 52.0, a);
@@ -1593,7 +1610,7 @@ impl Ui {
 
     fn device_tab(&mut self, d: &mut Draw) {
         let sy = self.scroll[1].y;
-        let y = self.title(d, self.top + 14.0 - sy, "Device", "What Androi needs, and what this phone has.");
+        let y = self.title(d, self.top + 62.0 - sy, "Device", "What Androi needs, and what this phone has.");
         let x = 16.0;
         let w = self.w - 32.0;
         let end = self.check_list(d, y, x, w);
@@ -1607,8 +1624,7 @@ impl Ui {
     fn settings(&mut self, d: &mut Draw) {
         let sy = self.scroll[2].y;
         let mut y = self.top + 14.0 - sy;
-        d.text(Layer::Scene, 24.0, y, 34.0, FontW::Black, rgba(INK, 1.0), "Settings");
-        y += 62.0;
+        y += 48.0;
         let x = 16.0;
         let w = self.w - 32.0;
         let serial = self.serial.clone();
@@ -1634,6 +1650,7 @@ impl Ui {
             Row::Danger("trash-2", "Remove firmware", Action::DeleteFirmware),
         ]);
         y = self.group(d, x, y, w, "HELP", &[
+            Row::Value("smartphone", "Device", String::new(), Action::Go(1)),
             Row::Value("scroll-text", "Share logs", String::new(), Action::ShareLogs),
             Row::Value("download", "Check for updates", crate::VERSION.into(), Action::CheckUpdate),
             Row::Value("refresh-cw", "Run setup again", String::new(), Action::RedoSetup),
@@ -1759,7 +1776,7 @@ impl Ui {
                         _ => unreachable!(),
                     };
                     let pa = self.pressed(a).clamp(0.0, 1.0);
-                    if pa > 0.01 { d.rect(Layer::Over, x + 4.0, ry + 2.0, w - 8.0, rh - 4.0, 20.0, rgba(0xFFFFFF, 0.08 * pa)); }
+                    if pa > 0.01 { d.rect(Layer::Over, x + 4.0, ry + 2.0, w - 8.0, rh - 4.0, 20.0, rgba(0x000000, 0.08 * pa)); }
                     let c = if danger { RED } else { INK };
                     d.icon(Layer::Over, ic, x + 18.0, ry + 15.0, 20.0, rgba(c, 0.95));
                     let chev = a != Action::None;
@@ -1779,14 +1796,14 @@ impl Ui {
                     d.rect(Layer::Over, sx, sy, sw, 32.0, 9.0, rgba(0x767680, 0.24));
                     for (j, (lab, on, a)) in sides.iter().enumerate() {
                         let px = sx + j as f32 * one;
-                        if *on { d.rect(Layer::Over, px + 2.0, sy + 2.0, one - 4.0, 28.0, 7.0, rgba(0x636366, 1.0)); }
+                        if *on { d.rect(Layer::Over, px + 2.0, sy + 2.0, one - 4.0, 28.0, 7.0, rgba(0xFFFFFF, 1.0)); }
                         d.fit_center(Layer::Over, px + one / 2.0, sy + 7.0, 14.0, FontW::Bold, rgba(INK, if *on { 1.0 } else { 0.6 }), lab, one - 6.0);
                         self.hit(px, ry, one, rh, *a);
                     }
                 }
                 Row::Check(t, note, on, a) => {
                     let pa = self.pressed(*a).clamp(0.0, 1.0);
-                    if pa > 0.01 { d.rect(Layer::Over, x + 4.0, ry + 2.0, w - 8.0, rh - 4.0, 20.0, rgba(0xFFFFFF, 0.08 * pa)); }
+                    if pa > 0.01 { d.rect(Layer::Over, x + 4.0, ry + 2.0, w - 8.0, rh - 4.0, 20.0, rgba(0x000000, 0.08 * pa)); }
                     let nw = d.measure(14.0, FontW::Medium, note);
                     d.fit(Layer::Over, x + 18.0, ry + 15.0, 16.0, if *on { FontW::Bold } else { FontW::Medium }, rgba(INK, 1.0), t, w - 76.0 - nw);
                     d.text(Layer::Over, x + w - 50.0 - nw, ry + 16.0, 14.0, FontW::Medium, rgba(MUTED, 1.0), note);
@@ -1801,7 +1818,7 @@ impl Ui {
                     let (tx, ty) = (x + w - 18.0 - 63.0, ry + (rh - 28.0) / 2.0);
                     let (kn, kv, lift) = match a { Action::Toggle(i) => (self.knobs[*i].x, self.knobs[*i].v, self.knob_lift[*i].x), _ => (*on as u8 as f32, 0.0, 0.0) };
                     let f = kn.clamp(0.0, 1.0);
-                    d.rect(Layer::Over, tx, ty, 63.0, 28.0, 14.0, rgba(0x59595E, 1.0 - f));
+                    d.rect(Layer::Over, tx, ty, 63.0, 28.0, 14.0, rgba(0xD1D1D6, 1.0 - f));
                     d.rect(Layer::Over, tx, ty, 63.0, 28.0, 14.0, rgba(GREEN, f));
                     let vel = kv / 50.0;
                     let sx = 1.0 / (1.0 - (vel * 0.75).clamp(-0.2, 0.2));
@@ -1816,13 +1833,13 @@ impl Ui {
                     if l > 0.01 {
                         let ta = d.top_alpha;
                         d.top_alpha = l.min(1.0) * d.alpha;
-                        d.glass_top(cx - kw / 2.0, cy - kh / 2.0, kw, kh, kh / 2.0, GlassStyle { tint: rgba(0xFFFFFF, 0.06), refract: 10.0, frost: 0.2, bevel: 12.0, dispersion: 0.8, spec: 1.4, press: 1.0 });
+                        d.glass_top(cx - kw / 2.0, cy - kh / 2.0, kw, kh, kh / 2.0, GlassStyle { tint: rgba(0x000000, 0.06), refract: 10.0, frost: 0.2, bevel: 12.0, dispersion: 0.8, spec: 1.4, press: 1.0 });
                         d.top_alpha = ta;
                     }
                     self.hit(x, ry, w, rh, *a);
                 }
             }
-            if i + 1 < rows.len() { d.rect(Layer::Over, x + 18.0, ry + rh - 0.5, w - 36.0, 1.0, 0.0, rgba(0xFFFFFF, 0.08)); }
+            if i + 1 < rows.len() { d.rect(Layer::Over, x + 18.0, ry + rh - 0.5, w - 36.0, 1.0, 0.0, rgba(0x000000, 0.08)); }
             ry += rh;
         }
         y + h + 24.0
@@ -1862,7 +1879,7 @@ impl Ui {
         let (x, y) = ((self.w - dw) / 2.0, (self.h - dh) / 2.0);
         let ta = d.top_alpha;
         d.top_alpha = k;
-        d.glass_top(x, y, dw, dh, 32.0 * sc, GlassStyle { frost: 1.0, ..GlassStyle::tinted(0x1C1C1E, 0.96) });
+        d.glass_top(x, y, dw, dh, 32.0 * sc, GlassStyle { frost: 1.0, ..GlassStyle::tinted(0xFFFFFF, 0.96) });
         let cx = self.w / 2.0;
         let oy = (self.h - h) / 2.0; // layout in unscaled space, then scale about the centre
         let hh = self.h / 2.0;
@@ -1899,7 +1916,7 @@ impl Ui {
         let ta = d.top_alpha;
         d.top_alpha = k;
         let (x0, y0) = at(0.0, 0.0);
-        d.glass_top(x0, y0, w * sc, h * sc, 32.0 * sc, GlassStyle { frost: 1.0, ..GlassStyle::tinted(0x1C1C1E, 0.96) });
+        d.glass_top(x0, y0, w * sc, h * sc, 32.0 * sc, GlassStyle { frost: 1.0, ..GlassStyle::tinted(0xFFFFFF, 0.96) });
         d.text_center(Layer::Top, cx, at(0.0, 20.0).1, 17.0 * sc, FontW::Bold, rgba(INK, 1.0), p.title());
         d.fit_center(Layer::Top, cx, at(0.0, 46.0).1, 14.0 * sc, FontW::Medium, rgba(MUTED, 1.0), p.note(), (w - 36.0) * sc);
         for (i, (n, label, px)) in list.iter().enumerate() {
@@ -1907,7 +1924,7 @@ impl Ui {
             if self.confirm.is_some() { let (hx, hy) = at(0.0, y); self.hit(hx, hy, w * sc, ROW * sc, a); }
             let held = self.pressed(a).clamp(0.0, 1.0);
             let (rx, ry) = at(10.0, y + 1.0);
-            if held > 0.01 { d.rect(Layer::Top, rx, ry, (w - 20.0) * sc, (ROW - 2.0) * sc, 14.0 * sc, rgba(0xFFFFFF, 0.08 * held)); }
+            if held > 0.01 { d.rect(Layer::Top, rx, ry, (w - 20.0) * sc, (ROW - 2.0) * sc, 14.0 * sc, rgba(0x000000, 0.08 * held)); }
             let on = *n == now;
             let (tx, ty) = at(24.0, y + 13.0);
             d.text(Layer::Top, tx, ty, 16.0 * sc, if on { FontW::Bold } else { FontW::Medium }, rgba(INK, 1.0), label);
