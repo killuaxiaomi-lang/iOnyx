@@ -17,7 +17,7 @@ import java.io.FileNotFoundException;
 
 /** The log archives (LogShare), read-only, to the app the share grants them to. Not exported. */
 public final class LogProvider extends ContentProvider {
-    static final String AUTHORITY = "com.androi.logs";
+    static final String AUTHORITY = "com.killua.ionyx.logs";
 
     static File dir(Context c) { return new File(c.getCacheDir(), "logs"); }
 

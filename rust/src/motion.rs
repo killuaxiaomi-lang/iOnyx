@@ -74,7 +74,7 @@ pub fn run() {
     const TURN: i32 = 15; // TYPE_GAME_ROTATION_VECTOR
     let turns = crate::android::screen_turns();
     unsafe {
-        let m = ASensorManager_getInstanceForPackage(c"com.androi".as_ptr());
+        let m = ASensorManager_getInstanceForPackage(c"com.killua.ionyx".as_ptr());
         if m.is_null() { return; }
         let q = ASensorManager_createEventQueue(m, ALooper_prepare(0), 1, std::ptr::null(), std::ptr::null_mut());
         if q.is_null() { return; }

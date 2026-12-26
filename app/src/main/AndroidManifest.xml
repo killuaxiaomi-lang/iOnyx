@@ -74,7 +74,7 @@
         <!-- Settings › Share logs hands the ZIP to the picked app through this (LogShare). -->
         <provider
             android:name=".LogProvider"
-            android:authorities="com.androi.logs"
+            android:authorities="com.killua.ionyx.logs"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>
