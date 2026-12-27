@@ -498,6 +498,8 @@ pub fn map(root: &Path, pac: bool, first: bool) -> Result<u64, String> {
     let dir = root.join(DIR);
     if !dir.join(main(&dir)).is_file() { return Ok(0); }
     crate::identity::A20.store(main(&dir) == MAIN_X1, Relaxed);
+    let version = std::fs::read(root.join("System/Library/CoreServices/SystemVersion.plist")).unwrap_or_default();
+    crate::identity::PLUS16.store(version.windows(6).any(|w| w == b"22G100"), Relaxed);
     super::fast::cache_mapped();
     if first { patch(&dir, pac)?; }
     let mut base = 0;

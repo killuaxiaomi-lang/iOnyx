@@ -158,7 +158,7 @@ pub fn boot(androk: PathBuf) {
             let mut cmd = std::process::Command::new(&androk);
             std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
             code = match cmd.args(&args).env("ANDROK_TRACE_FOR", "").env("ANDROK_OSLOG_FOR", "").env("ANDROK_DUMP_FOR", "SpringBoard:300,backboardd:300,/lsd:300,online-auth-agent:300,YouTube.app/YouTube:12").env("ANDROI_HZ", refresh().to_string()).env("ANDROI_SMOOTH", smooth().to_string()).env("ANDROI_PANEL", &panel).env("ANDROI_AUDIO", &audio).env("ANDROI_HAPTIC", &haptic).env("ANDROI_BATTERY", &battery).env("ANDROI_GPU", gpu.as_deref().unwrap_or(""))
-                .env("ANDROI_SYSTEM_ENV", [if gpu.is_some() { GPU_ENV } else { "" }, if build(&root) == "22H124" { "" } else { ENV_27 }].join(";"))
+                .env("ANDROI_SYSTEM_ENV", [if gpu.is_some() { GPU_ENV } else { "" }, if ios18_build(&build(&root)) { "" } else { ENV_27 }].join(";"))
                 .env("ANDROI_NET", &network).env("ANDROI_SCREEN", screen()).env("ANDROI_CAMERA", &camera).env("ANDROI_LENSES", lenses).env("ANDROI_MIC", &mic).env("ANDROI_TWEAKS", if setting("tweaks", false) { "1" } else { "" }).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn() {
                 Ok(mut c) => {
                     mine = Some(c.id() as i32);
@@ -244,6 +244,9 @@ pub fn remove_passcode() -> bool { std::fs::remove_file(passcode()).is_ok() }
 /// Turns off the daemons of hardware this phone does not have (iDroid's list): launchd would
 /// otherwise respawn them every 10 s, holding their services and costing RAM and boot time.
 /// shortcut: labels the system disabled itself are replaced; merge them if one matters.
+/// Both are iOS 18.
+pub fn ios18_build(b: &str) -> bool { b == "22H124" || b == "22G100" }
+
 /// The build number of the iOS in `root`.
 fn build(root: &std::path::Path) -> String {
     plist::Value::from_file(root.join("System/Library/CoreServices/SystemVersion.plist")).ok()
@@ -357,7 +360,7 @@ fn labels(list: &'static str) -> std::collections::HashSet<&'static str> {
 /// so they start on demand. After iDroid's fwprep pruneLaunchdCache (GPL-3.0). Made from the
 /// firmware's file, which stays as launchd.plist.orig, again whenever a list changed; bump the number in `pruned` when a rule did.
 fn prune_launchd(root: &std::path::Path) -> Result<(), String> {
-    let ios18 = build(root) == "22H124";
+    let ios18 = ios18_build(&build(root));
     let lists = [include_str!("disabled-daemons.txt"), include_str!("kept-daemons.txt"), &OFF_27.concat()].concat();
     // FNV-1a
     let sum = lists.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
@@ -432,7 +435,7 @@ fn prune_jobs(jobs: &mut plist::Dictionary, ios18: bool) -> usize {
 const LSREBUILD: (&str, &[u8]) = ("usr/libexec/peakpowermanagerd", include_bytes!("../guest/lsrebuild"));
 
 fn install_drivers(root: &std::path::Path) {
-    let ios18 = build(root) == "22H124";
+    let ios18 = ios18_build(&build(root));
     for (rel, bytes) in DRIVERS.iter().chain([&LSREBUILD]) {
         if !ios18 && rel.ends_with("ShutterLiquid.metallib") { continue; } // in place of 18.7.2's own shaders
         // The same plug-in under the name iOS 27 looks for.
@@ -526,7 +529,7 @@ pub fn set_smooth(n: u32) { let _ = std::fs::write(crate::data_dir().join("smoot
 pub const QUALITY: [(u32, bool); 5] = [(2, true), (2, false), (3, false), (1, false), (1, true)];
 /// The same from the sharpest to the lightest, for Settings.
 pub const SHARPEST: [usize; 5] = [2, 1, 0, 3, 4];
-pub fn quality() -> usize { offered(choice("quality", 1), firmware::current().build == "22H124") }
+pub fn quality() -> usize { offered(choice("quality", 1), ios18_build(firmware::current().build)) }
 /// Only iOS 18 draws right at one pixel a point: iOS 27 lays its screen out for two, too large for the panel. It gets 2x then.
 pub fn offered(q: usize, ios18: bool) -> usize { match q { 3 if !ios18 => 1, 4 if !ios18 => 0, 0..=4 => q, _ => 1 } }
 /// iOS's Dynamic Island (Settings, file data/island): 0 off, 1 while a Live Activity runs, 2 always. An iPhone that has one always shows it.

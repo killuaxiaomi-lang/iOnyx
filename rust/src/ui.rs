@@ -293,7 +293,7 @@ impl Pick {
         let q = crate::ios::quality();
         match self {
             Pick::Size => crate::ios::POINTS.iter().map(|&p| (p, if p == 0 { format!("{} · {} pt", tr("Auto"), crate::ios::sizes(q, 0).0) } else { format!("{p} pt wide") }, pixels(q, p))).collect(),
-            Pick::Quality => crate::ios::SHARPEST.iter().filter(|&&i| crate::ios::offered(i, firmware::current().build == "22H124") == i).map(|&i| {
+            Pick::Quality => crate::ios::SHARPEST.iter().filter(|&&i| crate::ios::offered(i, crate::ios::ios18_build(firmware::current().build)) == i).map(|&i| {
                 let (scale, plain) = crate::ios::QUALITY[i];
                 // Reduce Transparency: iOS 18 has blurs to lose, the later ones their glass (those with an island of their own).
                 let less = if !plain { String::new() } else { format!(" · {}", tr(if firmware::current().island { "no liquid glass" } else { "no blur" })) };
@@ -896,7 +896,7 @@ impl Ui {
             }
             Action::Sileo => {
                 if !crate::ios::prepared() && cfg!(target_os = "android") { self.toast("Prepare iOS first, under Firmware"); return; }
-                if firmware::current().build != "22H124" { self.toast("Sileo works in iOS 18 only"); return; }
+                if !crate::ios::ios18_build(firmware::current().build) { self.toast("Sileo works in iOS 18 only"); return; }
                 if crate::sileo::step().is_none() { self.ask(if crate::sileo::on() { Confirm::RemoveSileo } else { Confirm::InstallSileo }); }
             }
             // Android tells the name only to apps that may know where the phone is.
@@ -1464,7 +1464,8 @@ impl Ui {
     }
 
     fn setup_firmware(&mut self, d: &mut Draw, y: f32, x: f32, w: f32) -> f32 {
-        let y = self.title(d, y, "iOS firmware", if firmware::current().build == "22H124" { "Androi runs the iOS 18.7.2 system of the iPhone XR. It is about 8.7 GB, so use Wi-Fi." }
+        let y = self.title(d, y, "iOS firmware", if crate::ios::ios18_build(firmware::current().build) { "Androi runs the iOS 18.7.2 system of the iPhone XR. It is about 8.7 GB, so use Wi-Fi." }
+            else if firmware::current().build == "22G100" { "Experimental: iOS 18.6.2 of the iPhone 16 Plus. It is about 9.8 GB, so use Wi-Fi." }
             else { "Androi runs the iOS 27.3 system of the iPhone 18 Pro. It is about 14.1 GB, so use Wi-Fi." });
         let end = self.firmware_card(d, y, x, w);
         let end = self.other_firmwares(d, end, x, w);

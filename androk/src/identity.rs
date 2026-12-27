@@ -9,6 +9,12 @@ const XR: Phone = Phone { ios: "18.7.2", build: "22H124", darwin: "24.6.0", kern
 const PRO_18: Phone = Phone { ios: "27.3", build: "24C69", darwin: "27.3.0", kernel: "Darwin Kernel Version 27.3.0: Sat Nov 14 17:38:01 PST 2026; root:xnu-13432.62.1~10/RELEASE_ARM64_T8160",
     model: "iPhone19,2", board: "V63AP", target: "V63", chip: 0x8160, board_id: 0x0A };
 
+const PLUS_16: Phone = Phone { ios: "18.6.2", build: "22G100", darwin: "24.6.0", kernel: "Darwin Kernel Version 24.6.0: root:xnu-11417.140.69/RELEASE_ARM64_T8140",
+    model: "iPhone17,4", board: "D48AP", target: "D48", chip: 0x8140, board_id: 0x0A };
+
+/// Whether the iOS is the iPhone 16 Plus's (experimental).
+pub static PLUS16: AtomicBool = AtomicBool::new(false);
+
 /// Whether the shared cache is the one for the A20 (run/cache.rs): iOS 27 on an iPhone 18 Pro.
 pub static A20: AtomicBool = AtomicBool::new(false);
 
@@ -17,4 +23,4 @@ pub fn cpu_subtype() -> u32 { if A20.load(Relaxed) { 12 } else { 2 } }
 /// How well the CPU runs a program of the subtype (kern.grade_cputype), 0 not at all: its own first, then arm64e, then arm64.
 pub fn grade(subtype: u32) -> i32 { match subtype { 12 if A20.load(Relaxed) => 4, 2 => 3, 0 | 1 => 2, _ => 0 } }
 
-pub fn phone() -> &'static Phone { if A20.load(Relaxed) { &PRO_18 } else { &XR } }
+pub fn phone() -> &'static Phone { if A20.load(Relaxed) { &PRO_18 } else if PLUS16.load(Relaxed) { &PLUS_16 } else { &XR } }

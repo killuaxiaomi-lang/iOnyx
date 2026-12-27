@@ -25,7 +25,7 @@ pub struct Firmware {
     suffix: &'static str,
 }
 
-pub static ALL: [Firmware; 2] = [
+pub static ALL: [Firmware; 3] = [
     Firmware {
         device: "iPhone XR", identifier: "iPhone11,8", version: "18.7.2", build: "22H124", size: 8_683_872_901,
         url: "https://updates.cdn-apple.com/2025FallFCS/fullrestores/089-20598/F931AA9E-D08B-48D9-BA00-E52F26A230D2/iPhone11,8_18.7.2_22H124_Restore.ipsw",
@@ -37,6 +37,13 @@ pub static ALL: [Firmware; 2] = [
         url: "https://updates.cdn-apple.com/2026FallFCS/4c230496-5bab-4de7-ba87-8c403bec5394/iPhone19,2,iPhone19,3,iPhone19,7_27.3_24C69_Restore.ipsw",
         ramdisk: None, os: "141-81742-101.dmg.aea", system_os: "141-80755-108.dmg.aea", app_os: "141-82350-110.dmg",
         device_tree: "Firmware/all_flash/DeviceTree.v63ap.im4p", island: true, folder: "ios-24C69", suffix: "-24C69",
+    },
+    // Experimental: androk has no code changes for this build yet.
+    Firmware {
+        device: "iPhone 16 Plus", identifier: "iPhone17,4", version: "18.6.2", build: "22G100", size: 9_782_033_126,
+        url: "https://updates.cdn-apple.com/2025SummerFCS/fullrestores/093-21390/A117C139-60F5-41AC-946F-677CEAFDAA0C/iPhone17,4_18.6.2_22G100_Restore.ipsw",
+        ramdisk: Some("043-19142-102.dmg"), os: "043-18852-102.dmg.aea", system_os: "043-18457-102.dmg.aea", app_os: "043-18958-102.dmg",
+        device_tree: "Firmware/all_flash/DeviceTree.d48ap.im4p", island: true, folder: "ios-22G100", suffix: "-22G100",
     },
 ];
 
