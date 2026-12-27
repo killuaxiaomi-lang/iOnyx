@@ -1378,6 +1378,12 @@ fn bsd_call(n: u64, a: [u64; 8]) -> R {
                 if ours || super::told(&text) { log(&format!("  stderr: {}", text.replace('\n', " "))); }
                 return ok(a[2]);
             }
+            // Debugging the 16 Plus: what a program says before it gives up.
+            static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            if crate::identity::PLUS16.load(std::sync::atomic::Ordering::Relaxed) && (fd == 1 || fd == 2) && a[2] >= 40
+                && SAID.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 6 {
+                log(&format!("androk: SAID fd {fd}: {}", String::from_utf8_lossy(bytes(a[1], a[2].min(2000)))));
+            }
             host(unsafe { libc::write(fd, a[1] as _, a[2] as usize) } as i64)
         }
         216 => { let p = path(a[0], true)?; as_root(&[&p], || unsafe { libc::open(p.as_ptr(), darwin::open_flags(a[1]) | libc::O_CLOEXEC, a[4] as u32) } as i64) } // open_dprotected_np: no protection classes
