@@ -493,6 +493,26 @@ fn prepare_file(b: &mut [u8], pac: bool, rebased: bool, libraries: &[u64]) -> Re
     Ok((words, rebases))
 }
 
+/// Debugging the 16 Plus: what the cache's files hold at `addr`, where launchd's first crash took its target from.
+fn peek(dir: &Path, addr: u64) {
+    use std::io::{Read, Seek, SeekFrom};
+    for p in files(dir) {
+        let Ok(mut f) = std::fs::File::open(&p) else { continue };
+        let Some(header) = mappings(&f).map(|m| m.0) else { continue };
+        let (mo, mc) = (le32(&header, 0x10) as u64, le32(&header, 0x14) as u64);
+        let mut m = vec![0u8; (mc * 32) as usize];
+        if f.seek(SeekFrom::Start(mo)).and_then(|_| f.read_exact(&mut m)).is_err() { continue; }
+        for i in 0..mc as usize {
+            let (a, size, foff) = (le64(&m, i * 32), le64(&m, i * 32 + 8), le64(&m, i * 32 + 16));
+            if addr < a || addr >= a + size { continue; }
+            let mut w = [0u8; 8];
+            if f.seek(SeekFrom::Start(foff + addr - a)).and_then(|_| f.read_exact(&mut w)).is_ok() {
+                log(&format!("androk: PEEK {addr:#x} = {:#x} in {}", u64::from_le_bytes(w), p.display()));
+            }
+        }
+    }
+}
+
 /// Maps the cache under `root` (if any). Returns the end of the shared region.
 pub fn map(root: &Path, pac: bool, first: bool) -> Result<u64, String> {
     let dir = root.join(DIR);
@@ -502,6 +522,7 @@ pub fn map(root: &Path, pac: bool, first: bool) -> Result<u64, String> {
     crate::identity::PLUS16.store(version.windows(6).any(|w| w == b"22G100"), Relaxed);
     super::fast::cache_mapped();
     if first { patch(&dir, pac)?; }
+    if first && crate::identity::PLUS16.load(Relaxed) { peek(&dir, 0x1f0bc5cf8); }
     let mut base = 0;
     let mut hdr = Vec::new();
     for (i, p) in files(&dir).into_iter().enumerate() {
