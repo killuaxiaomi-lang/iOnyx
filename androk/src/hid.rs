@@ -45,7 +45,10 @@ pub fn queue(node: usize) -> Option<(u64, u64)> {
 }
 
 /// io_connect_set_notification_port.
-pub fn set_port(node: usize, port: u32) { svc(&mut SVC.lock().unwrap(), node).port = port; }
+pub fn set_port(node: usize, port: u32) {
+    crate::ipc::log(&format!("androk: HID {} port {port:#x}", crate::iokit::reg()[node].name));
+    svc(&mut SVC.lock().unwrap(), node).port = port;
+}
 
 /// IOSharedDataQueue::enqueue on the queue at `queue` with room for `room` bytes of entries. True
 /// where its reader is to be told: only when the queue goes from empty to not.
@@ -89,7 +92,17 @@ fn now() -> u64 { 0 } // no guest runs here
 pub fn touch(finger: u32, phase: u32, x: f32, y: f32) {
     if finger >= 5 || phase > 3 { return; }
     let mut v = SVC.lock().unwrap();
-    let Some(s) = v.iter_mut().find(|s| crate::iokit::reg()[s.node].name == "touchscreen") else { return };
+    // Debugging the 16 Plus: where the first touches go.
+    static SEEN: AtomicU32 = AtomicU32::new(0);
+    let say = SEEN.fetch_add(1, Relaxed) < 12;
+    let Some(s) = v.iter_mut().find(|s| crate::iokit::reg()[s.node].name == "touchscreen") else {
+        if say { crate::ipc::log(&format!("androk: HID touch dropped, no touchscreen client ({} services)", v.len())); }
+        return
+    };
+    if say {
+        let (head, tail) = if s.queue == 0 { (0, 0) } else { unsafe { let q = s.queue as *const u32; (q.add(1).read_volatile(), q.add(2).read_volatile()) } };
+        crate::ipc::log(&format!("androk: HID touch {phase} at {x:.2},{y:.2}: queue {:#x} port {:#x} head {head} tail {tail}", s.queue, s.port));
+    }
     let mut fs = FINGERS.lock().unwrap();
     let f = &mut fs[finger as usize];
     if (phase == 0) == f.down { return; } // a second down, or a move or up with no contact
