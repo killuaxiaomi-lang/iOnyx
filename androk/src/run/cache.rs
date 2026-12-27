@@ -51,7 +51,11 @@ fn files(dir: &Path) -> Vec<std::path::PathBuf> {
 /// records that it was done.
 /// Code changes by address, for iOS 18.7.2 (22H124): (address, the word there, the word put in).
 /// Applied at every boot, by its first process (each one is checked against its word, so done ones stay).
-const CODE: [(u64, u32, u32); 29] = [
+const CODE: [(u64, u32, u32); 31] = [
+    // iPhone 16 Plus (22G100), QuartzCore sil_mgr_instance: it aborts without the camera's indicator
+    // light hardware. It returns null at once; its caller in IOMFBDisplay handles that.
+    (0x1_8491_6e6c, 0xd503_237f, 0xd280_0000),
+    (0x1_8491_6e70, 0xd102_03ff, 0xd65f_03c0),
     // QuartzCore: the function that waits for an IOAcceleratorES service tries 300 times, 0.1 s
     // apart, and backboardd calls it again and again: with no GPU (the CPU renderer) the boot
     // bar never ends. Its "tried enough" test (cset w8, hi) becomes mov w8, #1: one look.
@@ -525,7 +529,7 @@ pub fn map(root: &Path, pac: bool, first: bool) -> Result<u64, String> {
     crate::identity::PLUS16.store(version.windows(6).any(|w| w == b"22G100"), Relaxed);
     super::fast::cache_mapped();
     if first { patch(&dir, pac)?; }
-    if first && crate::identity::PLUS16.load(Relaxed) { peek(&dir, 0x184916e6c, 0x640); peek(&dir, 0x184a10e00, 0x120); }
+    if first && crate::identity::PLUS16.load(Relaxed) { peek(&dir, 0x184916e6c, 8); }
     let mut base = 0;
     let mut hdr = Vec::new();
     for (i, p) in files(&dir).into_iter().enumerate() {
