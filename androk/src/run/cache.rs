@@ -493,8 +493,8 @@ fn prepare_file(b: &mut [u8], pac: bool, rebased: bool, libraries: &[u64]) -> Re
     Ok((words, rebases))
 }
 
-/// Debugging the 16 Plus: what the cache's files hold at `addr`, where launchd's first crash took its target from.
-fn peek(dir: &Path, addr: u64) {
+/// Debugging the 16 Plus: logs the cache's instructions at `addr` (sil_mgr_instance and its caller).
+fn peek(dir: &Path, addr: u64, len: usize) {
     use std::io::{Read, Seek, SeekFrom};
     for p in files(dir) {
         let Ok(mut f) = std::fs::File::open(&p) else { continue };
@@ -505,9 +505,12 @@ fn peek(dir: &Path, addr: u64) {
         for i in 0..mc as usize {
             let (a, size, foff) = (le64(&m, i * 32), le64(&m, i * 32 + 8), le64(&m, i * 32 + 16));
             if addr < a || addr >= a + size { continue; }
-            let mut w = [0u8; 8];
+            let mut w = vec![0u8; len];
             if f.seek(SeekFrom::Start(foff + addr - a)).and_then(|_| f.read_exact(&mut w)).is_ok() {
-                log(&format!("androk: PEEK {addr:#x} = {:#x} in {}", u64::from_le_bytes(w), p.display()));
+                for (n, row) in w.chunks(32).enumerate() {
+                    let words: Vec<String> = row.chunks(4).map(|c| format!("{:08x}", u32::from_le_bytes(c.try_into().unwrap()))).collect();
+                    log(&format!("androk: CODE {:#x} {}", addr + n as u64 * 32, words.join(" ")));
+                }
             }
         }
     }
@@ -522,7 +525,7 @@ pub fn map(root: &Path, pac: bool, first: bool) -> Result<u64, String> {
     crate::identity::PLUS16.store(version.windows(6).any(|w| w == b"22G100"), Relaxed);
     super::fast::cache_mapped();
     if first { patch(&dir, pac)?; }
-    if first && crate::identity::PLUS16.load(Relaxed) { peek(&dir, 0x1f0bc5cf8); }
+    if first && crate::identity::PLUS16.load(Relaxed) { peek(&dir, 0x184916e6c, 0x640); peek(&dir, 0x184a10e00, 0x120); }
     let mut base = 0;
     let mut hdr = Vec::new();
     for (i, p) in files(&dir).into_iter().enumerate() {
