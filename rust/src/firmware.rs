@@ -53,6 +53,7 @@ impl Firmware {
     pub fn prepared(&self) -> bool {
         let spoilt = "root/private/preboot/Cryptexes/OS/System/Library/Caches/com.apple.dyld/.androk-prepared-nopac";
         self.dir().join("prepared").exists() && !self.dir().join(spoilt).exists()
+            && (self.build != "22G100" || self.dir().join("root/private/preboot/Cryptexes/ExclaveOS").is_dir())
     }
     /// Where its .ipsw is, as Android's file picker gave it.
     pub fn uri(&self) -> PathBuf { crate::data_dir().join(format!("firmware{}.uri", self.suffix)) }

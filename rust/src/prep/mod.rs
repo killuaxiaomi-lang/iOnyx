@@ -193,6 +193,13 @@ fn steps(fw: &Firmware, f: &File, dir: &Path, tmp: &Path, fetch: &dyn Fn(&str) -
     replace(&cryptexes.join("OS"), |d| open_image(&img)?.extract(d, &skip, &mut |_, _| {}))?;
     bar.set(Step::Apps, 2, 3);
     fs::remove_file(&img)?;
+    // The 16 Plus's ExclaveOS: backboardd looks there for the camera's indicator light.
+    if fw.build == "22G100" {
+        let img = tmp.join("exclaveos.dmg");
+        decrypt(f, zip::find(&m, "043-19113-102.dmg.aea")?, &keys, fetch, &img, &mut |_, _| {})?;
+        replace(&cryptexes.join("ExclaveOS"), |d| open_image(&img)?.extract(d, &skip, &mut |_, _| {}))?;
+        fs::remove_file(&img)?;
+    }
     let img = tmp.join("appos.dmg");
     unpack(f, zip::find(&m, fw.app_os)?, &img, &mut |_, _| {})?;
     replace(&cryptexes.join("App"), |d| open_image(&img)?.extract(d, &skip, &mut |_, _| {}))?;
