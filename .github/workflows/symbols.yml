@@ -15,3 +15,7 @@ jobs:
           for a in 0x1d39fc1dc 0x20d043c60 0x18abde0ac 0x1849173a4 0x184a10ef8 0x184a18864 0x1847aaf44 0x1847aabc8 0x184732d44 0x182bf2850 0x182b95028 0x182b96528 0x182b97adc 0x182c12514 0x1849e0994 0x1849ece9c 0x20d03f344 0x20d03cab8 0x182b891ac 0x182b89124; do
             echo "== $a"; ipsw dyld a2s "$DSC" $a || true
           done
+          echo "== DIS"
+          ipsw dyld disass "$DSC" --image QuartzCore --symbol __ZL16sil_mgr_instancePvj || true
+          echo "== CALLER"
+          ipsw dyld disass "$DSC" --vaddr 0x184a10e78 --count 48 || true
