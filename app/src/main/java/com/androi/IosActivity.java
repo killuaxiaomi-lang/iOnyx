@@ -48,9 +48,9 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
         }
         now = this;
         keepNav = getIntent().getBooleanExtra("nav", false);
-        getWindow().takeSurface(this);
+        getWindow().takeSurface(this); android.widget.Toast.makeText(this, "Gesture test 2", android.widget.Toast.LENGTH_LONG).show();
         getWindow().setFormat(PixelFormat.RGBX_8888);
-        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { });
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> android.widget.Toast.makeText(this, "Back reached iOnyx", android.widget.Toast.LENGTH_SHORT).show());
         hideBars();
     }
 
@@ -81,7 +81,7 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
     /** Android's Back, swiped from either side: iOS's Home. */
     @Override
     @SuppressWarnings("deprecation")
-    public void onBackPressed() { }
+    public void onBackPressed() { android.widget.Toast.makeText(this, "Back reached iOnyx", android.widget.Toast.LENGTH_SHORT).show(); }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
