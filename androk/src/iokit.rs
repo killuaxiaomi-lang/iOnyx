@@ -771,12 +771,12 @@ fn connect_method(n: usize, conn_type: u32, async_call: bool, d: &[u8], log: &dy
             if obytes.is_empty() { return Out::err(NO_EVENT); }
             obytes.truncate(inband_out as usize);
         }
-        ("AppleKeyStore", 3 | 5 | 7 | 8 | 9 | 15 | 17 | 32 | 35 | 42) => match crate::passcode::call(sel, &scalars) {
+        ("AppleKeyStore", 3 | 5 | 7 | 8 | 9 | 15 | 17 | 32 | 35 | 42) => match crate::passcode::call(sel, &scalars).inspect(|_| log(&format!("androk: key store {sel}: ok"))).inspect_err(|e| log(&format!("androk: key store {sel}: {e:#x}"))) {
             Ok((n, b)) => { if let Some(s) = oscal.first_mut() { *s = n; } obytes = b; }
             Err(e) => return Out::err(e),
         },
         ("AppleCredentialManager", _) => match crate::acm::call(sel, &inband, inband_out as usize) {
-            Ok((n, b)) => { if let Some(s) = oscal.first_mut() { *s = n; } obytes = b; }
+            Ok((n, b)) => { log(&format!("androk: credential manager {sel}, command {:#x}: ok", inband.get(4).copied().unwrap_or(0))); if let Some(s) = oscal.first_mut() { *s = n; } obytes = b; }
             Err(e) => { log(&format!("androk: credential manager {sel}, command {:#x}: {e:#x}", inband.get(4).copied().unwrap_or(0))); return Out::err(e); }
         },
         // aks_wrap_key: no SEP keeps the class keys here; a wrapped key is the key in an

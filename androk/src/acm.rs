@@ -103,6 +103,7 @@ pub fn call(selector: u32, b: &[u8], room: usize) -> Result<(u64, Vec<u8>), i32>
         0x03 => { let id = context()?; words(policy(r.0, proven(&id)).ok_or(UNSUPPORTED)?) }
         0x0b | 0x20 => { let id = context()?; words(constraint(r, command == 0x20, proven(&id)).ok_or(BAD_ARGUMENT)?) }
         // Credentials come and go. shortcut: none is kept, so a context never has one to give back.
+        0x1a => vec![],
         0x05 | 0x06 | 0x09 | 0x13 => { context()?; vec![] }
         // The context of another process: is it one, the log level, its number.
         0x12 | 0x25 => {
