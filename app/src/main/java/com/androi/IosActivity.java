@@ -48,10 +48,52 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
         }
         now = this;
         keepNav = getIntent().getBooleanExtra("nav", false);
-        getWindow().takeSurface(this); android.widget.Toast.makeText(this, "Gesture test 2", android.widget.Toast.LENGTH_LONG).show();
+        getWindow().takeSurface(this); android.widget.Toast.makeText(this, "Gesture test 3", android.widget.Toast.LENGTH_SHORT).show();
         getWindow().setFormat(PixelFormat.RGBX_8888);
-        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> android.widget.Toast.makeText(this, "Back reached iOnyx", android.widget.Toast.LENGTH_SHORT).show());
+        if (Build.VERSION.SDK_INT >= 34) replayBack();
+        else if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { });
         hideBars();
+    }
+
+    /** As iDroid: Android takes the edge swipe, and iOS gets it as a swipe from its own left edge. */
+    @android.annotation.TargetApi(34)
+    private void replayBack() {
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                new android.window.OnBackAnimationCallback() {
+                    private boolean down, right;
+                    private float x, y;
+
+                    @Override
+                    public void onBackStarted(android.window.BackEvent e) {
+                        right = e.getSwipeEdge() == android.window.BackEvent.EDGE_RIGHT;
+                        x = 0;
+                        y = e.getTouchY() / height;
+                        down = true;
+                        touch(4, 0, x, y);
+                    }
+
+                    @Override
+                    public void onBackProgressed(android.window.BackEvent e) {
+                        if (!down) return;
+                        float at = e.getTouchX() / width;
+                        x = Math.max(0, Math.min(1, right ? 1 - at : at));
+                        y = e.getTouchY() / height;
+                        touch(4, 1, x, y);
+                    }
+
+                    @Override
+                    public void onBackCancelled() { end(0); }
+
+                    @Override
+                    public void onBackInvoked() { end(Math.max(x, 0.85f)); }
+
+                    private void end(float to) {
+                        if (!down) return;
+                        down = false;
+                        touch(4, 1, to, y);
+                        touch(4, 2, to, y);
+                    }
+                });
     }
 
     @Override
@@ -81,7 +123,7 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
     /** Android's Back, swiped from either side: iOS's Home. */
     @Override
     @SuppressWarnings("deprecation")
-    public void onBackPressed() { android.widget.Toast.makeText(this, "Back reached iOnyx", android.widget.Toast.LENGTH_SHORT).show(); }
+    public void onBackPressed() { }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
@@ -109,7 +151,7 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
 
     @Override public void surfaceCreated(SurfaceHolder h) { }
     @Override public void surfaceRedrawNeeded(SurfaceHolder h) { }
-    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int ht) { width = Math.max(w, 1); height = Math.max(ht, 1); window(h.getSurface(), width, height); if (Build.VERSION.SDK_INT >= 29) getWindow().getDecorView().setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, width, height))); }
+    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int ht) { width = Math.max(w, 1); height = Math.max(ht, 1); window(h.getSurface(), width, height); }
     @Override public void surfaceDestroyed(SurfaceHolder h) { if (now == null || now == this) window(null, 0, 0); }
 
     @Override

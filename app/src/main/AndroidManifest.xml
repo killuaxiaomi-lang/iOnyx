@@ -53,6 +53,7 @@
         <!-- iOS's own card in Recents, beside Androi's. -->
         <activity
             android:name=".IosActivity"
+            android:enableOnBackInvokedCallback="true"
             android:configChanges="mcc|mnc|locale|layoutDirection|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|density|uiMode|colorMode|fontScale"
             android:exported="false"
             android:label="iOS"
