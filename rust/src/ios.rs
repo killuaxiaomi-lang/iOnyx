@@ -440,9 +440,16 @@ fn install_drivers(root: &std::path::Path) {
         if !ios18 && rel.ends_with("ShutterLiquid.metallib") { continue; } // in place of 18.7.2's own shaders
         // The same plug-in under the name iOS 27 looks for.
         let rel = if ios18 { rel.to_string() } else { rel.replace("H16ISP.mediacapture", "ISP.mediacapture") };
+        // The 16 Plus's iOS has Apple's own H16ISP.mediacapture in its shared cache, which dyld takes over a file of
+        // that name: ours goes in as H13ISP, its install name too (the same length).
+        let mut bytes = bytes.to_vec();
+        let rel = if build(root) == "22G100" && rel.ends_with("H16ISP.mediacapture") {
+            for i in 0..bytes.len().saturating_sub(5) { if &bytes[i..i + 6] == b"H16ISP" { bytes[i..i + 6].copy_from_slice(b"H13ISP"); } }
+            rel.replace("H16ISP", "H13ISP")
+        } else { rel };
         let p = root.join(&rel);
-        if std::fs::read(&p).is_ok_and(|b| b == *bytes) { continue; }
-        let ok = p.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) && std::fs::write(&p, bytes).is_ok();
+        if std::fs::read(&p).is_ok_and(|b| b == bytes) { continue; }
+        let ok = p.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) && std::fs::write(&p, &bytes).is_ok();
         prep_log(&format!("driver {rel}: {}", if ok { "installed" } else { "not written" }));
     }
 }

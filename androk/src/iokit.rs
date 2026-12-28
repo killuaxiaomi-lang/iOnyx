@@ -294,7 +294,7 @@ pub fn build(dt: &[u8]) -> Vec<Node> {
     // The camera's image processor, the first class CMCapture looks for: it then loads
     // H16ISP.mediacapture (androcam/) for the lenses. iOS 27 has one class for all, and ISP.mediacapture (after iDroid).
     if crate::camera::on() {
-        let class = if crate::identity::A20.load(std::sync::atomic::Ordering::Relaxed) { "AppleCamera" } else { "AppleH16CamIn" };
+        let class = if crate::identity::A20.load(std::sync::atomic::Ordering::Relaxed) { "AppleCamera" } else if crate::identity::PLUS16.load(std::sync::atomic::Ordering::Relaxed) { "AppleH13CamIn" } else { "AppleH16CamIn" };
         b.service(class, class, &[("FirmwareLoaded", V::Bool(true))], pf);
     }
     // The Wi-Fi card (wifi.rs). libMobileGestalt waits without end for an IONetworkController when it wants
