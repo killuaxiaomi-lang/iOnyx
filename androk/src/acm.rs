@@ -47,6 +47,7 @@ impl<'a> Rd<'a> {
 fn policy(r: &[u8], proven: bool) -> Option<&'static [u32]> {
     let name = &r[..r.iter().position(|&c| c == 0)?];
     match name {
+        b"BiometricRatchetAuthentication" => Some(&MET),
         b"DeviceOwnerAuthentication" | b"DeviceOwner" if proven => Some(&MET),
         n if n.starts_with(b"DeviceOwner") => Some(&PASSCODE),
         _ => None,
@@ -103,7 +104,7 @@ pub fn call(selector: u32, b: &[u8], room: usize) -> Result<(u64, Vec<u8>), i32>
         0x03 => { let id = context()?; words(policy(r.0, proven(&id)).ok_or(UNSUPPORTED)?) }
         0x0b | 0x20 => { let id = context()?; words(constraint(r, command == 0x20, proven(&id)).ok_or(BAD_ARGUMENT)?) }
         // Credentials come and go. shortcut: none is kept, so a context never has one to give back.
-        0x1a | 0x2c => vec![],
+        0x1a | 0x28 | 0x2c => vec![],
         0x05 | 0x06 | 0x09 | 0x13 => { context()?; vec![] }
         // The context of another process: is it one, the log level, its number.
         0x12 | 0x25 => {
