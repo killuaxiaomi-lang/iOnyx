@@ -782,12 +782,25 @@ pub fn follow_screen() {
     }
 }
 
+/// When a 22G100 boot lit its screen, until its backlight is woken.
+static DARK: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
 /// A touch on the iOS screen to backboardd (androk/src/hid.rs): finger, phase 0 down, 1 move,
 /// 2 up, x and y across the screen 0..1. False while no frame came yet.
 pub fn touch(finger: u64, phase: u8, x: f32, y: f32) -> bool {
     use std::io::Write;
     static WAKES: AtomicBool = AtomicBool::new(false); // this touch, until it lifts
     if phase == 0 && !awake() { WAKES.store(true, Relaxed); power_key(); }
+    // 22G100 boots with its backlight at 0 and ignores touches: the first one once iOS is up sleeps and wakes it.
+    let dark = phase == 0 && DARK.lock().unwrap().take_if(|t| t.elapsed().as_secs() >= 20).is_some();
+    if dark {
+        WAKES.store(true, Relaxed);
+        std::thread::spawn(|| {
+            power_key();
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            power_key();
+        });
+    }
     if WAKES.load(Relaxed) { WAKES.store(phase != 2, Relaxed); return true; }
     static FROM: Mutex<[f32; 5]> = Mutex::new([0.0; 5]);
     let swiped_home = {
@@ -940,12 +953,7 @@ fn watch(path: PathBuf) {
                 display_power(hh == 1);
                 if hh == 1 && !woken && firmware::current().build == "22G100" {
                     woken = true;
-                    std::thread::spawn(|| {
-                        std::thread::sleep(std::time::Duration::from_secs(8));
-                        power_key();
-                        std::thread::sleep(std::time::Duration::from_millis(1500));
-                        power_key();
-                    });
+                    *DARK.lock().unwrap() = Some(std::time::Instant::now());
                 }
             } else { crate::motion::want(w, hh); } continue; }
             if v(0) != u32::from_le_bytes(*b"IDFB") || w == 0 || hh == 0 || w > 8192 || hh > 8192 { break; }
