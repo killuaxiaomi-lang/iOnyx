@@ -1069,7 +1069,23 @@ fn news(n: u64, a: &[u64; 8]) -> Option<News> {
     Some((kind, path, was, to))
 }
 
+/// Debugging the 16 Plus: which passcode record iOS can't find or write (it falls back to a full keyboard).
 fn bsd(n: u64, a: [u64; 8]) -> R {
+    let r = bsd_told(n, a);
+    static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let p = match n { 5 | 398 | 10 | 33 | 136 | 338 | 340 => a[0], 463 | 464 | 466 | 469 | 470 | 472 | 475 => a[1], 128 => a[1], 465 | 488 => a[3], _ => 0 };
+    if p != 0 && crate::identity::PLUS16.load(std::sync::atomic::Ordering::Relaxed) {
+        if let (Err(e), Ok(g)) = (&r, cstr(p)) {
+            let about = [&b"asscode"[..], b"PublicInfo", b"ConfigurationProfiles", b"keybags"].iter().any(|w| g.windows(w.len()).any(|x| x == *w));
+            if about && SAID.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 40 {
+                log(&format!("androk: PASSCODE file, call {n}: {} -> {e:?}", String::from_utf8_lossy(g)));
+            }
+        }
+    }
+    r
+}
+
+fn bsd_told(n: u64, a: [u64; 8]) -> R {
     let Some((kind, path, was, to)) = news(n, &a) else { return bsd_call(n, a) };
     let r = bsd_call(n, a)?;
     use fsevents::*;
