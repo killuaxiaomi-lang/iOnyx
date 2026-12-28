@@ -802,14 +802,20 @@ pub fn touch(finger: u64, phase: u8, x: f32, y: f32) -> bool {
         });
     }
     if WAKES.load(Relaxed) { WAKES.store(phase != 2, Relaxed); return true; }
-    static FROM: Mutex<[f32; 5]> = Mutex::new([0.0; 5]);
-    let swiped_home = {
-        let mut from = FROM.lock().unwrap();
-        let f = (finger % 5) as usize;
-        if phase == 0 { from[f] = y; }
-        phase == 2 && from[f] > 0.955 && from[f] - y > 0.12 && firmware::current().build == "22G100"
-    };
-    if swiped_home { home(); }
+    // As a phone's own gesture bar: up from anywhere along the bottom goes Home; held before lifting, the app switcher.
+    static FROM: Mutex<[Option<(f32, f32, std::time::Instant)>; 5]> = Mutex::new([None; 5]);
+    let f = (finger % 5) as usize;
+    if phase == 0 { FROM.lock().unwrap()[f] = (y > 0.90).then(|| (x, y, std::time::Instant::now())); }
+    if phase == 2 && firmware::current().build == "22G100" {
+        if let Some((x0, y0, at)) = FROM.lock().unwrap()[f].take() {
+            let up = y0 - y;
+            if up > 0.05 && up > (x - x0).abs() * 0.45 {
+                // Untried: two presses of Home for the switcher.
+                if up > 0.15 && at.elapsed().as_millis() > 500 { home(); std::thread::sleep(std::time::Duration::from_millis(120)); }
+                home();
+            }
+        }
+    }
     let mut g = TOUCH.lock().unwrap();
     let Some(c) = g.as_mut() else { return false };
     let mut b = Vec::with_capacity(20);
