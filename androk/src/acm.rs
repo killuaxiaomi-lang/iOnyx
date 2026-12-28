@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(policy(b"DeviceOwnerAuthentication\0\0\0\0\0\0\0\0\0\0", false), Some(&PASSCODE[..]));
         assert_eq!(policy(b"DeviceOwnerAuthentication\0\0\0\0\0\0\0\0\0\0", true), Some(&MET[..]));
         // A passcode is no face; a name without its end is no name.
-        assert_eq!(policy(b"DeviceOwnerAuthenticationWithBiometrics\0", true), Some(&PASSCODE[..]));
+        assert_eq!(policy(b"DeviceOwnerAuthenticationWithBiometrics\0", true), None);
         assert_eq!(policy(b"Prague\0", true), None);
         assert_eq!(policy(b"DeviceOwnerAuthentication", true), None);
     }
