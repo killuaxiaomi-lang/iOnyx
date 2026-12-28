@@ -25,6 +25,9 @@ fn folder(root: &Path) -> std::path::PathBuf {
     let all = root.join("System/Library/PrivateFrameworks/CMCapture.framework");
     let v63 = all.join("V63");
     if v63.join("AVCaptureSession.plist").exists() { return v63; }
+    // The iPhone 16 Plus's iOS holds the XR's folder too, but reads its own.
+    let d48 = all.join("D48");
+    if d48.join("AVCaptureSession.plist").exists() { return d48; }
     let n841 = all.join("N841");
     if n841.join("AVCaptureSession.plist").exists() { return n841; }
     if let Ok(entries) = std::fs::read_dir(&all) {

@@ -157,7 +157,7 @@ pub fn boot(androk: PathBuf) {
             if code != 0 || !busy() { break; }
             let mut cmd = std::process::Command::new(&androk);
             std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-            code = match cmd.args(&args).env("ANDROK_TRACE_FOR", "cameracaptured").env("ANDROK_OSLOG_FOR", if firmware::current().build == "22G100" { "+backboardd,SpringBoard,runningboardd,coreauthd,Preferences,profiled,cameracaptured" } else { "" }).env("ANDROK_DUMP_FOR", "SpringBoard:300,backboardd:300,/lsd:300,online-auth-agent:300,YouTube.app/YouTube:12").env("ANDROI_HZ", refresh().to_string()).env("ANDROI_SMOOTH", smooth().to_string()).env("ANDROI_PANEL", &panel).env("ANDROI_AUDIO", &audio).env("ANDROI_HAPTIC", &haptic).env("ANDROI_BATTERY", &battery).env("ANDROI_GPU", gpu.as_deref().unwrap_or(""))
+            code = match cmd.args(&args).env("ANDROK_TRACE_FOR", "").env("ANDROK_OSLOG_FOR", if firmware::current().build == "22G100" { "+backboardd,SpringBoard,runningboardd,coreauthd,Preferences,profiled,cameracaptured" } else { "" }).env("ANDROK_DUMP_FOR", "SpringBoard:300,backboardd:300,/lsd:300,online-auth-agent:300,YouTube.app/YouTube:12").env("ANDROI_HZ", refresh().to_string()).env("ANDROI_SMOOTH", smooth().to_string()).env("ANDROI_PANEL", &panel).env("ANDROI_AUDIO", &audio).env("ANDROI_HAPTIC", &haptic).env("ANDROI_BATTERY", &battery).env("ANDROI_GPU", gpu.as_deref().unwrap_or(""))
                 .env("ANDROI_SYSTEM_ENV", [if gpu.is_some() { GPU_ENV } else { "" }, if ios18_build(&build(&root)) { "" } else { ENV_27 }].join(";"))
                 .env("ANDROI_NET", &network).env("ANDROI_SCREEN", screen()).env("ANDROI_CAMERA", &camera).env("ANDROI_LENSES", lenses).env("ANDROI_MIC", &mic).env("ANDROI_TWEAKS", if setting("tweaks", false) { "1" } else { "" }).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn() {
                 Ok(mut c) => {
@@ -445,6 +445,8 @@ fn install_drivers(root: &std::path::Path) {
         let mut bytes = bytes.to_vec();
         let rel = if build(root) == "22G100" && rel.ends_with("H16ISP.mediacapture") {
             for i in 0..bytes.len().saturating_sub(5) { if &bytes[i..i + 6] == b"H16ISP" { bytes[i..i + 6].copy_from_slice(b"H13ISP"); } }
+            // And it reads the profile of its own board, D48, not the XR's (again the same length).
+            for i in 0..bytes.len().saturating_sub(5) { if &bytes[i..i + 6] == b"/N841/" { bytes[i..i + 6].copy_from_slice(b"/D48//"); } }
             rel.replace("H16ISP", "H13ISP")
         } else { rel };
         let p = root.join(&rel);
