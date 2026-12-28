@@ -802,20 +802,26 @@ pub fn touch(finger: u64, phase: u8, x: f32, y: f32) -> bool {
         });
     }
     if WAKES.load(Relaxed) { WAKES.store(phase != 2, Relaxed); return true; }
-    // As a phone's own gesture bar: up from anywhere along the bottom goes Home; held before lifting, the app switcher.
-    static FROM: Mutex<[Option<(f32, f32, std::time::Instant)>; 5]> = Mutex::new([None; 5]);
-    let f = (finger % 5) as usize;
-    if phase == 0 { FROM.lock().unwrap()[f] = (y > 0.90).then(|| (x, y, std::time::Instant::now())); }
-    if phase == 2 && firmware::current().build == "22G100" {
-        if let Some((x0, y0, at)) = FROM.lock().unwrap()[f].take() {
-            let up = y0 - y;
-            if up > 0.05 && up > (x - x0).abs() * 0.45 {
-                // Untried: two presses of Home for the switcher.
-                if up > 0.15 && at.elapsed().as_millis() > 500 { home(); std::thread::sleep(std::time::Duration::from_millis(120)); }
-                home();
+    // A swipe up from a phone's screen starts short of where an iPhone's glass reports one, and iOS takes its Home
+    // bar only from the edge. As iDroid's RimTouch (GPL-3.0): a finger down in the bottom band waits; once it moves it
+    // came down at the edge, and one lifted unmoved is a tap where it was.
+    static HELD: Mutex<Option<(u64, f32, f32)>> = Mutex::new(None);
+    {
+        let mut held = HELD.lock().unwrap();
+        if phase == 0 && y > 0.95 && held.is_none() { *held = Some((finger, x, y)); return true; }
+        if let Some((f, x0, y0)) = *held {
+            if f == finger {
+                if phase == 1 && (x - x0).abs() < 0.008 && (y - y0).abs() < 0.004 { return true; }
+                *held = None;
+                send_touch(finger, 0, x0, if phase == 2 && (y0 - y) < 0.01 { y0 } else { 1.0 });
             }
         }
     }
+    send_touch(finger, phase, x, y)
+}
+
+fn send_touch(finger: u64, phase: u8, x: f32, y: f32) -> bool {
+    use std::io::Write;
     let mut g = TOUCH.lock().unwrap();
     let Some(c) = g.as_mut() else { return false };
     let mut b = Vec::with_capacity(20);

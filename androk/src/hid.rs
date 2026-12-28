@@ -108,9 +108,7 @@ pub fn touch(finger: u32, phase: u32, x: f32, y: f32) {
     if (phase == 0) == f.down { return; } // a second down, or a move or up with no contact
     (f.x, f.y, f.down) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0), phase < 2);
     let (fx, fy) = (f.x, f.y);
-    // The 16 Plus's Home bar: a swipe up from a phone's screen starts a little higher than the sensor's rim.
-    let bottom = if crate::identity::PLUS16.load(Relaxed) { 0.045 } else { RIM[1] };
-    if phase == 0 { f.edge = fx < RIM[0] || fx > 1.0 - RIM[0] || fy < RIM[1] || fy > 1.0 - bottom; }
+    if phase == 0 { f.edge = [(fx, RIM[0]), (fy, RIM[1])].iter().any(|&(at, rim)| at < rim || at > 1.0 - rim); }
     // kIOHIDDigitizerEvent*: range, touch, position, cancel.
     let change = if phase == 1 { 4 } else { 1 | 2 } | if phase == 3 { 1 << 7 } else { 0 };
     const OPT_RANGE: u32 = 1 << 16; const OPT_TOUCH: u32 = 1 << 17; const OPT_DISPLAY: u32 = 1 << 19;
