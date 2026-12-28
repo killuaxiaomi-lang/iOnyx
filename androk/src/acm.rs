@@ -115,6 +115,7 @@ pub fn call(selector: u32, b: &[u8], room: usize) -> Result<(u64, Vec<u8>), i32>
         }
         // Variables: 16 and 20 are a Mac's, absent; the others are 0.
         0x19 => if matches!(r.u32(), Some(16 | 20) | None) { return Err(NOT_FOUND) } else { vec![0; 4] },
+        0x21 => { context()?; vec![0; 4] }
         0x29 => vec![0; 4],
         0x33 => { context()?; let n = enclave(r).ok_or(BAD_ARGUMENT)?; [&n.to_le_bytes()[..], &vec![0; n as usize]].concat() }
         _ => return Err(UNSUPPORTED),
