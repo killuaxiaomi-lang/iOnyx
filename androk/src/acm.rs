@@ -49,6 +49,7 @@ fn policy(r: &[u8], proven: bool) -> Option<&'static [u32]> {
     match name {
         b"BiometricRatchetAuthentication" => Some(&MET),
         b"DeviceOwnerAuthentication" | b"DeviceOwner" if proven => Some(&MET),
+        n if n.ends_with(b"WithBiometrics") => None,
         n if n.starts_with(b"DeviceOwner") => Some(&PASSCODE),
         _ => None,
     }
