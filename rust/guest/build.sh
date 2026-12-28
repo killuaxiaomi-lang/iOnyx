@@ -9,5 +9,6 @@ clang -target arm64-apple-ios18.0 -O2 -c lsrebuild.c -o /tmp/lsrebuild.o
 python3 -I sign.py lsrebuild com.androi.lsrebuild platform-application com.apple.private.security.no-sandbox \
     com.apple.lsapplicationworkspace.rebuildappdatabases com.apple.private.coreservices.canmaplsdatabase \
     com.apple.private.MobileContainerManager.allowed com.apple.private.security.container-manager \
-    com.apple.managedconfiguration.profiled-access
+    com.apple.managedconfiguration.profiled-access \
+    com.apple.systemstatus.publisher.domains=status-bar-overrides
 rm -f /tmp/lsrebuild.o

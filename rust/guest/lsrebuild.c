@@ -178,6 +178,31 @@ static void auto_lock(void) {
     if (fd >= 0) close(fd);
 }
 
+/// The status bar's "SOS", where an iPhone with no SIM card has it: iOS has no baseband here. The same override of
+/// SystemStatus that iDroid's idroid-cellular (GPL-3.0) publishes; it lasts while this program runs.
+struct block { void *isa; int flags, reserved; void (*invoke)(struct block *, id); const void *descriptor; };
+static id entry;
+static void show(struct block *b, id data) { (void)b; m2(data, "setEntry:forKey:", entry, str("cellularEntry")); }
+static const struct { unsigned long reserved, size; } shape = { 0, sizeof(struct block) };
+static struct block block;
+
+static void status_bar(void) {
+    dlopen("/System/Library/PrivateFrameworks/SystemStatus.framework/SystemStatus", 2);
+    id kind = cls("STStatusBarDataCellularEntry"), maker = cls("STStatusBarOverridesStatusDomainPublisher");
+    SEL make = sel("entryWithType:stringValue:crossfadeStringValue:badgeStringValue:wifiCalling:callForwarding:showsSOSWhenDisabled:sosAvailable:isBootstrapCellular:status:lowDataMode:rawValue:displayValue:displayRawValue:");
+    BOOL (*responds)(id, SEL, SEL) = (BOOL (*)(id, SEL, SEL))send;
+    if (!kind || !maker || !responds(kind, sel("respondsToSelector:"), make)) { say("lsrebuild: status bar: this iOS has another SystemStatus\n"); return; }
+    // status 2: no service; SOS is available.
+    entry = m0(((id (*)(id, SEL, long, id, id, id, BOOL, BOOL, BOOL, BOOL, BOOL, long, BOOL, long, long, BOOL))send)
+        (kind, make, 0, str(""), 0, 0, 0, 0, 1, 1, 0, 2, 0, 0, 0, 0), "retain");
+    id publisher = m0(maker, "new");
+    void *global = dlsym((void *)-2, "_NSConcreteGlobalBlock"); // RTLD_DEFAULT
+    if (!entry || !publisher || !global) { say("lsrebuild: status bar: no publisher\n"); return; }
+    block = (struct block){ global, 1 << 28, 0, show, &shape };
+    ((void (*)(id, SEL, struct block *))send)(publisher, sel("updateDataWithBlock:"), &block);
+    say("lsrebuild: status bar: SOS published\n");
+}
+
 int main(int argc, char **argv, char **envp) {
     environment = envp;
     void *objc = dlopen("/usr/lib/libobjc.A.dylib", 2);
@@ -193,6 +218,7 @@ int main(int argc, char **argv, char **envp) {
     void *pool = push();
     ws = m0(cls("LSApplicationWorkspace"), "defaultWorkspace");
     id fm = m0(cls("NSFileManager"), "defaultManager");
+    status_bar();
     if (access(DONE, 0) == 0 && ask(ws, "applicationIsInstalled:", str("com.apple.Preferences"))) {
         say("lsrebuild: apps known from an earlier boot\n");
     } else {

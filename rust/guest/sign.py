@@ -2,7 +2,7 @@
 
 androk reads the identifier and entitlements (XML and DER) from it for csops; it does not check
 page hashes, so the hash slots are left zero. Usage: sign.py <macho> <identifier> <entitlement>...
-(each entitlement is a boolean set to true).
+(each entitlement is a boolean set to true; key=string makes it a list of that string).
 """
 import struct, sys
 
@@ -33,10 +33,14 @@ def main(path, ident, ents):
     m += b'\0' * (-len(m) % 16)
     code_limit = len(m)
     keys = sorted(ents)
+    lists = {e.partition('=')[0]: e.partition('=')[2] for e in ents if '=' in e}
+    def value(k):  # true, or a list of one string
+        if k not in lists: return '<true/>', der(0x01, b'\xff')
+        return f'<array><string>{lists[k]}</string></array>', der(0x30, der(0x0c, lists[k].encode()))
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
            '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n'
-           + ''.join(f'\t<key>{k}</key>\n\t<true/>\n' for k in keys) + '</dict>\n</plist>\n').encode()
-    pairs = b''.join(der(0x30, der(0x0c, k.encode()) + der(0x01, b'\xff')) for k in keys)
+           + ''.join(f'\t<key>{k}</key>\n\t{value(k)[0]}\n' for k in (e.partition('=')[0] for e in keys)) + '</dict>\n</plist>\n').encode()
+    pairs = b''.join(der(0x30, der(0x0c, e.partition('=')[0].encode()) + value(e.partition('=')[0])[1]) for e in keys)
     der_ents = der(0x70, der(0x02, b'\x01') + der(0xb0, pairs))
     id_off = 88
     hash_off = id_off + len(ident) + 1 + 7 * 32
