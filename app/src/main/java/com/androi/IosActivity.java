@@ -50,7 +50,7 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
         keepNav = getIntent().getBooleanExtra("nav", false);
         getWindow().takeSurface(this);
         getWindow().setFormat(PixelFormat.RGBX_8888);
-        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, IosActivity::home);
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { });
         hideBars();
     }
 
@@ -81,7 +81,7 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
     /** Android's Back, swiped from either side: iOS's Home. */
     @Override
     @SuppressWarnings("deprecation")
-    public void onBackPressed() { home(); }
+    public void onBackPressed() { }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
@@ -109,7 +109,7 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
 
     @Override public void surfaceCreated(SurfaceHolder h) { }
     @Override public void surfaceRedrawNeeded(SurfaceHolder h) { }
-    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int ht) { width = Math.max(w, 1); height = Math.max(ht, 1); window(h.getSurface(), width, height); }
+    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int ht) { width = Math.max(w, 1); height = Math.max(ht, 1); window(h.getSurface(), width, height); if (Build.VERSION.SDK_INT >= 29) getWindow().getDecorView().setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, width, height))); }
     @Override public void surfaceDestroyed(SurfaceHolder h) { if (now == null || now == this) window(null, 0, 0); }
 
     @Override
