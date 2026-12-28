@@ -529,14 +529,14 @@ pub fn set_smooth(n: u32) { let _ = std::fs::write(crate::data_dir().join("smoot
 pub const QUALITY: [(u32, bool); 5] = [(2, true), (2, false), (3, false), (1, false), (1, true)];
 /// The same from the sharpest to the lightest, for Settings.
 pub const SHARPEST: [usize; 5] = [2, 1, 0, 3, 4];
-pub fn quality() -> usize { offered(choice("quality", 1), ios18_build(firmware::current().build)) }
+pub fn quality() -> usize { offered(choice("quality", if firmware::current().build == "22G100" { 2 } else { 1 }), ios18_build(firmware::current().build)) }
 /// Only iOS 18 draws right at one pixel a point: iOS 27 lays its screen out for two, too large for the panel. It gets 2x then.
 pub fn offered(q: usize, ios18: bool) -> usize { match q { 3 if !ios18 => 1, 4 if !ios18 => 0, 0..=4 => q, _ => 1 } }
 /// iOS's Dynamic Island (Settings, file data/island): 0 off, 1 while a Live Activity runs, 2 always. An iPhone that has one always shows it.
 pub fn island() -> usize { if firmware::current().island { 2 } else { choice("island", 0).min(2) } }
 /// How wide iOS's screen is in points (Settings, file data/size): fewer make everything larger; 0 fits the phone's pixels.
 pub fn points() -> usize { choice("size", 0) }
-pub const POINTS: [usize; 8] = [0, 320, 346, 360, 390, 414, 460, 520];
+pub const POINTS: [usize; 9] = [0, 320, 346, 360, 390, 414, 430, 460, 520];
 pub(crate) fn choice(file: &str, unset: usize) -> usize { std::fs::read_to_string(crate::data_dir().join(file)).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(unset) }
 pub fn choose(file: &str, n: usize) { let _ = std::fs::write(crate::data_dir().join(file), n.to_string()); }
 
@@ -545,7 +545,10 @@ pub static PHONE: Mutex<(u32, u32)> = Mutex::new((0, 0));
 
 /// iOS's screen in points and the pixels of a point, for these choices. After iDroid's PhoneDisplay (GPL-3.0): an iPhone's own shape
 /// where the window's is no phone's (tablets, unfolded ones).
-pub fn sizes(quality: usize, points: usize) -> (u32, u32, u32) { fit(quality, points, *PHONE.lock().unwrap()) }
+pub fn sizes(quality: usize, points: usize) -> (u32, u32, u32) {
+    let points = if points == 0 && firmware::current().build == "22G100" { 430 } else { points };
+    fit(quality, points, *PHONE.lock().unwrap())
+}
 fn fit(quality: usize, points: usize, (w, h): (u32, u32)) -> (u32, u32, u32) {
     const XR: f32 = 896.0 / 414.0;
     let scale = QUALITY[quality].0;

@@ -54,13 +54,23 @@ public class MainActivity extends NativeActivity {
     private final Runnable rehide = this::applyBars;
 
     /** iOS fills the whole screen, as in iDroid: sticky immersive, an edge swipe shows the bars for a moment. */
-    public void immersive(String mode) { runOnUiThread(() -> { bars = mode; applyBars(); }); }
+    public void immersive(String mode) { runOnUiThread(() -> { bars = mode; applyBars(); pin(!mode.isEmpty()); }); }
+
+    /** Screen pinning while iOS is in front: no Home, Recents or notification shade. Android asks first. */
+    private void pin(boolean on) {
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        boolean pinned = am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE;
+        try {
+            if (on && !pinned) startLockTask();
+            else if (!on && pinned) stopLockTask();
+        } catch (RuntimeException ignored) { }
+    }
 
     @SuppressWarnings("deprecation")
     private void applyBars() {
         View decor = getWindow().getDecorView();
         decor.removeCallbacks(rehide);
-        boolean on = !bars.isEmpty(), keepNav = bars.equals("nav");
+        boolean on = !bars.isEmpty(), keepNav = false; // iOS has the whole screen
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams a = getWindow().getAttributes();
             a.layoutInDisplayCutoutMode = !on ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
