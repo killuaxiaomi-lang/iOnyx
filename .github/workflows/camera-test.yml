@@ -1,0 +1,17 @@
+name: camera-test
+on:
+  push:
+    branches: [camera-test]
+jobs:
+  plugin:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tiann/iDroid
+          ref: bd5541f42cf08de3fe15bb90cbbb7b70874c1626
+      - run: sh scripts/build-camera.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idroid-camera
+          path: build/camera
