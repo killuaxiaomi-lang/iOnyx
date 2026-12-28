@@ -48,7 +48,7 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
         }
         now = this;
         keepNav = getIntent().getBooleanExtra("nav", false);
-        getWindow().takeSurface(this); android.widget.Toast.makeText(this, "Gesture test 3", android.widget.Toast.LENGTH_SHORT).show();
+        getWindow().takeSurface(this);
         getWindow().setFormat(PixelFormat.RGBX_8888);
         if (Build.VERSION.SDK_INT >= 34) replayBack();
         else if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { });
@@ -141,17 +141,45 @@ public class IosActivity extends Activity implements SurfaceHolder.Callback2 {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: send(e, e.getActionIndex(), 0); break;
             case MotionEvent.ACTION_MOVE: for (int i = 0; i < e.getPointerCount(); i++) send(e, i, 1); break;
             case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: send(e, e.getActionIndex(), 2); break;
-            case MotionEvent.ACTION_CANCEL: for (int i = 0; i < e.getPointerCount(); i++) send(e, i, 2); break;
+            case MotionEvent.ACTION_CANCEL: if (!edgeSwipe) edgeId = -1; for (int i = 0; i < e.getPointerCount(); i++) send(e, i, 2); break;
             default:
         }
         return true;
     }
 
-    private void send(MotionEvent e, int i, int phase) { touch(e.getPointerId(i), phase, e.getX(i) / width, e.getY(i) / height); }
+    // A finger that comes down at a side and moves sideways is iOS's back swipe: it starts at iOS's left edge.
+    private int edgeId = -1;
+    private boolean edgeRight, edgeSwipe;
+    private float edgeX, edgeY;
+
+    private void send(MotionEvent e, int i, int phase) {
+        int id = e.getPointerId(i);
+        float x = e.getX(i) / width, y = e.getY(i) / height;
+        if (phase == 0 && id == edgeId) edgeId = -1;
+        if (phase == 0 && edgeId < 0 && (x < 0.04f || x > 0.96f) && y < 0.94f) {
+            edgeId = id; edgeRight = x > 0.5f; edgeSwipe = false; edgeX = x; edgeY = y;
+            return;
+        }
+        if (id != edgeId) { touch(id, phase, x, y); return; }
+        if (!edgeSwipe) {
+            float dx = Math.abs(x - edgeX), dy = Math.abs(y - edgeY) * height / width;
+            if (phase == 1 && dx < 0.012f && dy < 0.012f) return;
+            if (phase == 2 || dy > dx) { // a tap, or a scroll: as it was
+                edgeId = -1;
+                touch(id, 0, edgeX, edgeY);
+                touch(id, phase, x, y);
+                return;
+            }
+            edgeSwipe = true;
+            touch(id, 0, 0, edgeY);
+        }
+        touch(id, phase, edgeRight ? 1 - x : x, y);
+        if (phase == 2) edgeId = -1;
+    }
 
     @Override public void surfaceCreated(SurfaceHolder h) { }
     @Override public void surfaceRedrawNeeded(SurfaceHolder h) { }
-    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int ht) { width = Math.max(w, 1); height = Math.max(ht, 1); window(h.getSurface(), width, height); }
+    @Override public void surfaceChanged(SurfaceHolder h, int format, int w, int ht) { width = Math.max(w, 1); height = Math.max(ht, 1); window(h.getSurface(), width, height); if (Build.VERSION.SDK_INT >= 29) getWindow().getDecorView().setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, width, height))); }
     @Override public void surfaceDestroyed(SurfaceHolder h) { if (now == null || now == this) window(null, 0, 0); }
 
     @Override
