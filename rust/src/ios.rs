@@ -789,6 +789,14 @@ pub fn touch(finger: u64, phase: u8, x: f32, y: f32) -> bool {
     static WAKES: AtomicBool = AtomicBool::new(false); // this touch, until it lifts
     if phase == 0 && !awake() { WAKES.store(true, Relaxed); power_key(); }
     if WAKES.load(Relaxed) { WAKES.store(phase != 2, Relaxed); return true; }
+    static FROM: Mutex<[f32; 5]> = Mutex::new([0.0; 5]);
+    let swiped_home = {
+        let mut from = FROM.lock().unwrap();
+        let f = (finger % 5) as usize;
+        if phase == 0 { from[f] = y; }
+        phase == 2 && from[f] > 0.955 && from[f] - y > 0.12 && firmware::current().build == "22G100"
+    };
+    if swiped_home { home(); }
     let mut g = TOUCH.lock().unwrap();
     let Some(c) = g.as_mut() else { return false };
     let mut b = Vec::with_capacity(20);
@@ -923,11 +931,23 @@ fn watch(path: PathBuf) {
     while busy() {
         let Ok(mut c) = std::os::unix::net::UnixStream::connect(&path) else { std::thread::sleep(std::time::Duration::from_millis(250)); continue };
         *TOUCH.lock().unwrap() = c.try_clone().ok();
+        let mut woken = false; // once for each backboardd
         let mut h = [0u8; 16];
         while c.read_exact(&mut h).is_ok() {
             let v = |i: usize| u32::from_le_bytes(h[i * 4..i * 4 + 4].try_into().unwrap());
             let (w, hh, seq) = (v(1), v(2), v(3));
-            if v(0) == u32::from_le_bytes(*b"IDSR") { if w == 4 { display_power(hh == 1); } else { crate::motion::want(w, hh); } continue; }
+            if v(0) == u32::from_le_bytes(*b"IDSR") { if w == 4 {
+                display_power(hh == 1);
+                if hh == 1 && !woken && firmware::current().build == "22G100" {
+                    woken = true;
+                    std::thread::spawn(|| {
+                        std::thread::sleep(std::time::Duration::from_secs(8));
+                        power_key();
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                        power_key();
+                    });
+                }
+            } else { crate::motion::want(w, hh); } continue; }
             if v(0) != u32::from_le_bytes(*b"IDFB") || w == 0 || hh == 0 || w > 8192 || hh > 8192 { break; }
             let mut px = vec![0u8; (w * hh * 4) as usize];
             if c.read_exact(&mut px).is_err() { break; }
