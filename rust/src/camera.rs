@@ -24,7 +24,13 @@ pub struct Lens {
 fn folder(root: &Path) -> std::path::PathBuf {
     let all = root.join("System/Library/PrivateFrameworks/CMCapture.framework");
     let v63 = all.join("V63");
-    if v63.join("AVCaptureSession.plist").exists() { v63 } else { all.join("N841") }
+    if v63.join("AVCaptureSession.plist").exists() { return v63; }
+    let n841 = all.join("N841");
+    if n841.join("AVCaptureSession.plist").exists() { return n841; }
+    if let Ok(entries) = std::fs::read_dir(&all) {
+        for e in entries.flatten() { if e.path().join("AVCaptureSession.plist").exists() { return e.path(); } }
+    }
+    all.join("N841")
 }
 
 /// Whether iOS gets the lenses while the switch in Settings was never touched: with more than 4 GB.
