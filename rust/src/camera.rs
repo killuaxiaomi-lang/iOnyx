@@ -39,7 +39,7 @@ pub fn by_default() -> bool { crate::device::ram_class(crate::device::ram_gib())
 /// Writes the capture profile and the Camera app's first settings into iOS's root.
 pub fn configure(root: &Path, lenses: &[Lens]) -> Result<(), String> {
     let (path, apple) = (folder(root).join("AVCaptureSession.plist"), folder(root).join("AVCaptureSession.apple.plist"));
-    if !apple.exists() { std::fs::copy(&path, &apple).map_err(|e| e.to_string())?; }
+    if !apple.exists() { std::fs::copy(&path, &apple).map_err(|e| format!("{e}; CMCapture has {:?}", std::fs::read_dir(root.join("System/Library/PrivateFrameworks/CMCapture.framework")).into_iter().flatten().flatten().map(|d| (d.file_name(), std::fs::read_dir(d.path()).into_iter().flatten().flatten().map(|f| f.file_name()).collect::<Vec<_>>())).collect::<Vec<_>>()))?; }
     let source = Value::from_file(&apple).map_err(|e| e.to_string())?;
     let mut made = Vec::new();
     profile(source, lenses).ok_or("no profile for these lenses")?.to_writer_binary(&mut made).map_err(|e| e.to_string())?;
