@@ -46,6 +46,9 @@ pub fn configure(root: &Path, lenses: &[Lens]) -> Result<(), String> {
     let source = Value::from_file(&apple).map_err(|e| e.to_string())?;
     let mut made = Vec::new();
     profile(source, lenses).ok_or("no profile for these lenses")?.to_writer_binary(&mut made).map_err(|e| e.to_string())?;
+    // iDroid's driver reads D27's.
+    let d27 = root.join("System/Library/PrivateFrameworks/CMCapture.framework/D27");
+    std::fs::create_dir_all(&d27).and_then(|_| std::fs::write(d27.join("AVCaptureSession.plist"), &made)).map_err(|e| e.to_string())?;
     if std::fs::read(&path).is_ok_and(|now| now == made) { return Ok(()); }
     std::fs::write(&path, made).map_err(|e| e.to_string())
 }
@@ -106,6 +109,10 @@ fn profile(apple: Value, lenses: &[Lens]) -> Option<Value> {
         d.insert("AndroiPortType".into(), if front { "PortTypeFront" } else { "PortTypeBack" }.into());
         d.insert("AndroiLens".into(), Value::Dictionary([("PixelSize", lens.pixel), ("FocalLength", lens.focal), ("LensFNumber", lens.aperture), ("TorchLevel", lens.flash.then_some(0.0))]
             .into_iter().filter_map(|(k, v)| Some((k.to_owned(), Value::from(v?)))).collect()));
+        // The same for iDroid's driver.
+        d.insert("iDroidStream".into(), (if front { 7u32 } else { 5u32 }).into());
+        d.insert("iDroidPortType".into(), if front { "PortTypeFront" } else { "PortTypeBack" }.into());
+        if let Some(v) = d.get("AndroiLens").cloned() { d.insert("iDroidLensProperties".into(), v); }
         devices.push(Value::Dictionary(d));
     }
     if !seen { return None; }

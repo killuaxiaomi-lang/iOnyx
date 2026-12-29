@@ -13,7 +13,14 @@ use std::os::unix::net::UnixStream;
 const DEVICES: [&[u8]; 5] = [b"/dev/androi-camera", b"/dev/androi-camera-front", b"/dev/androi-torch", b"/dev/androi-encoder", b"/dev/androi-decoder"];
 
 /// Which of them `path` is.
-pub fn device(path: &[u8]) -> Option<u8> { DEVICES.iter().position(|&d| d == path).map(|i| i as u8) }
+pub fn device(path: &[u8]) -> Option<u8> {
+    let idroid = IDROID.iter().find(|d| d.0 == path).map(|d| 100 + d.1);
+    idroid.or_else(|| DEVICES.iter().position(|&d| d == path).map(|i| i as u8))
+}
+
+/// iDroid's driver's devices and the byte its app takes for each, on idroid-camera.sock beside ours.
+const IDROID: [(&[u8], u8); 5] = [(b"/dev/idroid-camera-stream", 5), (b"/dev/idroid-camera-ultrawide-stream", 6),
+    (b"/dev/idroid-camera-front-stream", 7), (b"/dev/idroid-camera-encoder", 8), (b"/dev/idroid-camera-zoom", 10)];
 
 fn socket() -> Option<std::ffi::OsString> { std::env::var_os("ANDROI_CAMERA").filter(|p| !p.is_empty()) }
 
@@ -25,6 +32,11 @@ fn of_the_cameras(device: u8) -> bool { device < 3 }
 
 /// The guest's end of a new connection to the app. Err: the errno.
 pub fn open(device: u8) -> Result<i32, i32> {
+    if device >= 100 {
+        let path = std::path::PathBuf::from(socket().ok_or(crate::darwin::ENOENT)?).with_file_name("idroid-camera.sock");
+        let connect = || { let mut s = UnixStream::connect(path).ok()?; s.write_all(&[device - 100]).ok()?; Some(s) };
+        return connect().map(IntoRawFd::into_raw_fd).ok_or(crate::darwin::ENOENT);
+    }
     if of_the_cameras(device) && !on() { return Err(crate::darwin::ENOENT); }
     let connect = || { let mut s = UnixStream::connect(socket()?).ok()?; s.write_all(&[device]).ok()?; Some(s) };
     connect().map(IntoRawFd::into_raw_fd).ok_or(crate::darwin::ENOENT)

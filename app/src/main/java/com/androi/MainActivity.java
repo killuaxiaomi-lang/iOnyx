@@ -275,7 +275,20 @@ public class MainActivity extends NativeActivity {
     }
 
     @Override
-    protected void onCreate(android.os.Bundle b) { alive = true; super.onCreate(b); takeShortcut(getIntent()); Updates.schedule(this); }
+    protected void onCreate(android.os.Bundle b) {
+        alive = true; super.onCreate(b); takeShortcut(getIntent()); Updates.schedule(this);
+        if (idroidCamera == null) try { idroidCamera = new com.androi.idroid.CameraLink(this); }
+        catch (java.io.IOException | RuntimeException e) { android.util.Log.w("iOnyx", "iDroid camera", e); }
+    }
+
+    /** iDroid's camera, one for the process: IosActivity may cover this activity while iOS uses it. */
+    private static com.androi.idroid.CameraLink idroidCamera;
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        super.onRequestPermissionsResult(code, names, results);
+        if (idroidCamera != null && names.length > 0 && names[0].equals(Manifest.permission.CAMERA))
+            idroidCamera.permissionResult(results[0] == PackageManager.PERMISSION_GRANTED);
+    }
 
     @Override
     protected void onNewIntent(Intent i) { super.onNewIntent(i); takeShortcut(i); }
