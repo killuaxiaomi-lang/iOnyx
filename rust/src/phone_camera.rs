@@ -47,6 +47,7 @@ unsafe extern "C" {
     fn ACameraOutputTarget_create(window: P, out: *mut P) -> c_int;
     fn ACameraOutputTarget_free(t: P);
     fn ACaptureRequest_addTarget(r: P, t: P) -> c_int;
+    fn ACaptureRequest_setEntry_i32(r: P, tag: u32, count: u32, data: *const i32) -> c_int;
     fn ACaptureRequest_setEntry_u8(r: P, tag: u32, count: u32, data: *const u8) -> c_int;
     fn ACaptureRequest_free(r: P);
     fn ACameraCaptureSession_setRepeatingRequest(s: P, calls: P, n: c_int, requests: *mut P, sequence: *mut c_int) -> c_int;
@@ -69,6 +70,9 @@ unsafe extern "C" {
 // NdkCameraMetadataTags.h: a section's number << 16, and the place in it.
 const FLASH_MODE: u32 = 4 << 16 | 2;
 const HAS_FLASH: u32 = 5 << 16;
+const AE_EXPOSURE_COMPENSATION: u32 = 1 << 16 | 1;
+const AE_COMPENSATION_RANGE: u32 = 1 << 16 | 21;
+const AE_COMPENSATION_STEP: u32 = 1 << 16 | 22;
 const FACING: u32 = 8 << 16 | 5;
 const APERTURES: u32 = 9 << 16;
 const FOCAL_LENGTHS: u32 = 9 << 16 | 2;
@@ -83,7 +87,7 @@ const YUV: i32 = 0x23;
 fn log(s: &str) { log::info!("camera: {s}"); }
 
 /// A lens as Android describes it.
-struct Source { id: CString, front: bool, turns: u32, preview: (u32, u32), still: (u32, u32), lens: Lens }
+struct Source { id: CString, front: bool, turns: u32, preview: (u32, u32), still: (u32, u32), lens: Lens, ev: (i32, i32, f32) }
 
 struct Manager(P);
 impl Drop for Manager { fn drop(&mut self) { unsafe { ACameraManager_delete(self.0) } } }
@@ -124,7 +128,15 @@ impl Manager {
                 autofocus: entry::<u8>(m, AF_MODES).iter().any(|&a| a != 0),
                 flash: !front && entry::<u8>(m, HAS_FLASH).first() == Some(&1),
             };
-            Some(Source { id, front, turns, preview, still, lens })
+            let range = entry::<i32>(m, AE_COMPENSATION_RANGE);
+            // A rational: the NDK counts it as one entry of two numbers.
+            let mut e = Entry { tag: 0, kind: 0, count: 0, data: std::ptr::null() };
+            let step = if unsafe { ACameraMetadata_getConstEntry(m, AE_COMPENSATION_STEP, &mut e) } == 0 && !e.data.is_null() {
+                let r = unsafe { *(e.data as *const [i32; 2]) };
+                if r[1] != 0 { r[0] as f32 / r[1] as f32 } else { 0.0 }
+            } else { 0.0 };
+            let ev = (range.first().copied().unwrap_or(0), range.get(1).copied().unwrap_or(0), step);
+            Some(Source { id, front, turns, preview, still, lens, ev })
         })();
         unsafe { ACameraMetadata_free(m) };
         made
@@ -159,13 +171,17 @@ pub fn serve(path: &std::path::Path) {
 }
 
 /// What iOS wants of a running lens.
-enum Asked { Nothing, Shutter, Close }
+enum Asked { Nothing, Shutter, Close, Bias(i32) }
 
 fn asked(s: &UnixStream) -> Asked {
     let mut b = [0u8; 16];
     match unsafe { libc::recv(s.as_raw_fd(), b.as_mut_ptr() as _, b.len(), libc::MSG_DONTWAIT) } {
         0 => Asked::Close,
-        n if n > 0 => Asked::Shutter,
+        // 1 is the shutter; 66 to 126 is the exposure bias, sixths of a stop about 96. The newest counts.
+        n if n > 0 => match b[..n as usize].iter().rev().find(|&&c| c > 1) {
+            Some(&c) if !b[..n as usize].contains(&1) => Asked::Bias(c as i32 - 96),
+            _ => Asked::Shutter,
+        },
         _ if std::io::Error::last_os_error().kind() == std::io::ErrorKind::WouldBlock => Asked::Nothing,
         _ => Asked::Close,
     }
@@ -290,6 +306,16 @@ impl Open {
         log(&format!("LED with the camera: {on}, {r}"));
     }
 
+    /// iOS's exposure slider, in the phone's own steps.
+    fn expose(&mut self, sixths: i32, (low, high, step): (i32, i32, f32)) {
+        if step <= 0.0 { return; }
+        let value = ((sixths as f32 / 6.0 / step).round() as i32).clamp(low, high);
+        for s in self.preview.iter_mut().chain(&mut self.still) { unsafe { ACaptureRequest_setEntry_i32(s.request, AE_EXPOSURE_COMPENSATION, 1, &value); } }
+        let Some(p) = &mut self.preview else { return };
+        let r = unsafe { ACameraCaptureSession_setRepeatingRequest(self.session, null_mut(), 1, &mut p.request, null_mut()) };
+        log(&format!("exposure {value}: {r}"));
+    }
+
     /// Sends pictures until Android takes the camera (Some) or iOS closes it (None).
     fn frames(mut self, s: &mut UnixStream, src: &Source) -> Option<()> {
         let mut buf = Vec::new();
@@ -302,6 +328,7 @@ impl Open {
                     None => shutter = true, // the next preview is the photo
                 },
                 Asked::Nothing => {}
+                Asked::Bias(sixths) => self.expose(sixths, src.ev),
             }
             let on = self.led.is_some() && LED.load(Relaxed) != 0;
             if on != std::mem::replace(&mut lit, on) { self.light(on); }

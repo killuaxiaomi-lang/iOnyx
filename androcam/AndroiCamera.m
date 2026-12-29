@@ -79,7 +79,7 @@ static int stream_copy(CFTypeRef o, CFStringRef k, CFAllocatorRef a, CFTypeRef* 
     NSMutableDictionary* names = [[empty mutableCopy] autorelease];
     for (NSString* name in values) names[name] = empty;
     pthread_mutex_lock(&s->lock);
-    for (NSString* name in @[ @"PixelSize", @"FocalLength", @"LensFNumber", @"TorchLevel" ])
+    for (NSString* name in @[ @"PixelSize", @"FocalLength", @"LensFNumber", @"TorchLevel", @"ExposureBias" ])
       if (s->properties[name]) names[name] = empty;
     pthread_mutex_unlock(&s->lock);
     names[@"StillImageCaptureNow"] = empty;
@@ -155,8 +155,20 @@ static int torch(float level) {
   return done ? 0 : kBadArgument;
 }
 
+extern double log2(double);
+extern long lround(double);
+
 static int stream_set(CFTypeRef o, CFStringRef k, CFTypeRef v) {
   struct Stream* s = CMBaseObjectGetDerivedStorage(o);
+  if (CFEqual(k, CFSTR("ExposureBias"))) {
+    double gain = v ? [(NSNumber*)v doubleValue] : 256;
+    if (!(gain > 0 && gain < 1e9)) return kBadArgument;
+    double ev = log2(gain / 256);
+    const uint8_t command = 96 + lround((ev < -5 ? -5 : ev > 5 ? 5 : ev) * 6);
+    pthread_mutex_lock(&s->lock);
+    if (s->control) send(s->control - 1, &command, 1, MSG_DONTWAIT);
+    pthread_mutex_unlock(&s->lock);
+  }
   if (CFEqual(k, CFSTR("TorchLevel"))) {
     pthread_mutex_lock(&s->lock);
     bool has = s->properties[(id)k] != nil;  // from the profile: the LED is beside this lens
@@ -497,6 +509,7 @@ __attribute__((visibility("default"))) int H16ISPCaptureDeviceCreate(CFAllocator
     s->port = CFRetain(port);
     s->unique = CFRetain(name);
     s->properties = [device[@"AndroiLens"] mutableCopy];
+    s->properties[@"ExposureBias"] = @256; // a gain in 256ths: 0 EV, as iDroid's provider
     [streams addObject:(id)stream];
     CFRelease(stream);
   }
