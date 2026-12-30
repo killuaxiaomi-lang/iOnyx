@@ -454,7 +454,7 @@ final class TorchLink {
                 attempt = 0;
             } catch (IOException e) {
                 lost(s);
-                long delayMs = BootWait.retryDelayMs(attempt++, 1000);
+                long delayMs = 1000L;
                 long deadline = System.nanoTime() + delayMs * 1_000_000L;
                 synchronized (lock) {
                     while (pokeGen == seenPoke) {
