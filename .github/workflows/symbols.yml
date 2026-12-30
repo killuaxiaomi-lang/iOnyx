@@ -3,16 +3,19 @@ on:
   push:
     branches: [symbols]
 jobs:
-  lookup:
+  camera:
     runs-on: macos-15-intel
     steps:
-      - run: brew install blacktop/tap/ipsw
+      - uses: actions/checkout@v4
+        with:
+          repository: tiann/iDroid
+          ref: v0.13.0
       - run: |
-          ipsw extract --dyld --dyld-arch arm64e --remote -o out "https://updates.cdn-apple.com/2025SummerFCS/fullrestores/093-21390/A117C139-60F5-41AC-946F-677CEAFDAA0C/iPhone17,4_18.6.2_22G100_Restore.ipsw"
-          DSC=$(find out -name dyld_shared_cache_arm64e | head -1)
-          for lib in MobileKeyBag ManagedConfiguration; do
-            ipsw dyld macho "$DSC" $lib --symbols | grep -iE "opaque|passcodemeta|PublicPasscode" | tee syms.txt
-            grep -oE "[-+]\[[^]]+\]|_[A-Za-z0-9_]*(Opaque|PasscodeMeta)[A-Za-z0-9_]*" syms.txt | sort -u | while read -r s; do
-              echo "== DIS $lib $s"; ipsw dyld disass "$DSC" --image $lib --symbol "$s" || true
-            done
-          done
+          f=guest/camera/provider.m
+          sed -i '' 's/return -12780;/return (fprintf(stderr, "IDCAM fail %d\\n", __LINE__), -12780);/g' $f
+          sed -i '' 's/if (!stream_outputs(state->properties, &hasStillOutput, true).count) {/fprintf(stderr, "IDCAM start %s\\n", [[state->properties description] UTF8String]); &/' $f
+          sh scripts/build-camera.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idcam
+          path: build/camera/ISP.mediacapture
